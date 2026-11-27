@@ -118,26 +118,42 @@ def build_dataset(refresh_labels: bool = False) -> tuple[pd.DataFrame, pd.DataFr
 
     keep = m["subtype"].isin(C.SUBTYPES)
     rep["n_excluded_normal_like"] = int(m["subtype"].isin(C.EXCLUDED_SUBTYPES).sum())
-    samples = m[keep].reset_index(drop=True)
-    rep["n_analysis"] = len(samples)
-    rep["subtype_counts_analysis"] = samples["subtype"].value_counts().reindex(C.SUBTYPES).to_dict()
-
-    counts = protein_coding_counts(samples["file_id"].tolist())
-    counts.index = samples["patient"].to_numpy()
-    counts.index.name = "patient"
-    samples = samples.set_index("patient")
-    rep["n_protein_coding_genes"] = counts.shape[1]
-    return counts, samples, rep
+    samples = _with_counts(m[keep])
+    rep["n_analysis"] = len(samples[1])
+    rep["subtype_counts_analysis"] = samples[1]["subtype"].value_counts().reindex(C.SUBTYPES).to_dict()
+    rep["n_protein_coding_genes"] = samples[0].shape[1]
+    # unlabelled tumors are kept aside as an optional application set
+    unlab = _with_counts(m[m["subtype"].isna()])
+    rep["n_unlabelled_saved"] = len(unlab[1])
+    return samples[0], samples[1], unlab, rep
 
 
-def save_dataset(counts: pd.DataFrame, samples: pd.DataFrame) -> None:
+def _with_counts(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    df = df.reset_index(drop=True)
+    counts = protein_coding_counts(df["file_id"].tolist())
+    counts.index = pd.Index(df["patient"].to_numpy(), name="patient")
+    return counts, df.set_index("patient")
+
+
+def save_dataset(counts: pd.DataFrame, samples: pd.DataFrame, unlab=None) -> None:
     counts.to_parquet(C.DATASET_COUNTS)
     samples.to_csv(C.DATASET_SAMPLES)
+    if unlab is not None:
+        unlab[0].to_parquet(C.UNLABELLED_COUNTS)
+        unlab[1].to_csv(C.UNLABELLED_SAMPLES)
 
 
 def load_dataset() -> tuple[pd.DataFrame, pd.DataFrame]:
     counts = pd.read_parquet(C.DATASET_COUNTS)
     samples = pd.read_csv(C.DATASET_SAMPLES, index_col="patient")
+    assert counts.index.equals(samples.index)
+    return counts, samples
+
+
+def load_unlabelled() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The 114 primary tumors without a Pan-Cancer Atlas subtype (not used in the main analysis)."""
+    counts = pd.read_parquet(C.UNLABELLED_COUNTS)
+    samples = pd.read_csv(C.UNLABELLED_SAMPLES, index_col="patient")
     assert counts.index.equals(samples.index)
     return counts, samples
 
@@ -184,8 +200,8 @@ class LowExpressionFilter:
 
 def main() -> dict:
     copy_inputs()
-    counts, samples, rep = build_dataset()
-    save_dataset(counts, samples)
+    counts, samples, unlab, rep = build_dataset()
+    save_dataset(counts, samples, unlab)
     lc = log_cpm(counts)
     rep["n_genes_after_lowexpr_filter_all_labelled"] = len(LowExpressionFilter().fit(lc).genes_)
     for k, v in rep.items():

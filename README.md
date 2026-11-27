@@ -13,7 +13,7 @@ expression.
 > *classifier's* decision changes, not how a tumor would biologically change. No causal
 > claims are made.
 
-*Status: Stage 1 (data and labels) complete. Later sections are filled in stage by stage.*
+*Status: Stages 1-2 (data, labels, classifiers) complete. Later sections are filled in stage by stage.*
 
 ## Data
 
@@ -53,12 +53,69 @@ normal tissue signal, which is not the question here.
   **on the training fold only** inside cross-fitting. Fitted on all 945 tumors (descriptive
   only) it keeps 15,190 genes.
 
+The 114 primary tumors without a subtype label are saved separately
+(`data/processed/unlabelled_*`). They are not used in the main analysis and are kept as an
+optional application set.
+
+## Classifiers (Stage 2)
+
+**Cross-fitting.** 5-fold stratified split (seed 42). For each fold, everything is fitted
+on the other four folds only: the low-expression filter, the 2000 most variable genes
+(variance computed on training tumors), z-score parameters, the 1st/99th expression
+percentiles (used as counterfactual bounds in Stage 3), hyper-parameters and the model.
+The held-out fold is predicted, and later explained, by a model that never saw it.
+
+**Circularity control.** PAM50 labels are computed from 50 genes, so a classifier can
+simply rediscover them. Every analysis is therefore run with two feature sets:
+(A) all genes and (B) the 50 PAM50 genes removed *before* gene selection. The list
+(`src/config.py`) is from Parker et al. 2009, *J Clin Oncol* 27:1160; three symbols are
+given under current HGNC names (CDCA1 -> NUF2, KNTC2 -> NDC80, ORC6L -> ORC6). All 50 are
+present in the data; 35-36 of them fall in set A's top-2000 genes in each fold.
+
+**Models.** All are class-weighted (`class_weight='balanced'`, i.e. n / (k * n_c); for the
+MLP the same weights are used in the cross-entropy loss).
+
+* *Elastic-net multinomial LR* (scikit-learn, saga, l1_ratio 0.5). C is chosen in each
+  training fold by inner 3-fold CV on macro-F1 with the **one-standard-error rule**
+  (sparsest C within 1 SE of the best). The macro-F1 curve is flat for C >= 0.1, so the
+  raw maximum jumped between 0.1 and 10 (300 vs 2000 non-zero genes) on noise. Chosen C:
+  0.03-1.0, 177-1215 non-zero genes per fold.
+* *MLP* (PyTorch, CPU): 2000 -> 64 (ReLU, dropout 0.3) -> 4, Adam (lr 1e-3, weight
+  decay 1e-3), full batch, early stopping on an inner stratified 15 % split (patience 30).
+* *Random forest*: 500 trees, used only as a model-agnostic reference (not differentiable).
+
+LR and MLP are wrapped as torch modules that take log2(CPM+1) of the selected genes and
+contain the standardisation, so gradients are taken directly in expression space.
+
+**Out-of-fold performance** (n = 945; `results/tables/classification_metrics.csv`,
+per-subtype precision/recall/F1 in `classification_per_subtype.csv`, Fig. 1):
+
+| Model | Set | Accuracy | Macro-F1 | Balanced acc. | Brier | ECE |
+|---|---|---|---|---|---|---|
+| LR | A | 0.917 | 0.908 | 0.929 | 0.133 | 0.056 |
+| MLP | A | 0.893 | 0.882 | 0.895 | 0.159 | 0.041 |
+| RF | A | 0.907 | 0.893 | 0.896 | 0.181 | 0.163 |
+| LR | B | 0.905 | 0.891 | 0.910 | 0.141 | 0.041 |
+| MLP | B | 0.891 | 0.880 | 0.895 | 0.163 | 0.049 |
+| RF | B | 0.907 | 0.899 | 0.902 | 0.194 | 0.174 |
+
+Brier = multiclass Brier score (sum over classes, range 0-2); ECE = top-label expected
+calibration error (10 bins). Class weighting shifts probabilities toward minority classes,
+which slightly worsens calibration; this is accepted because Stage 3 needs every class to
+be reachable.
+
+Removing the PAM50 genes costs only ~1 point of macro-F1: the subtype signal is spread over
+many co-expressed genes. Basal-like is almost perfectly separated (F1 0.98-0.99); most
+errors are LumA <-> LumB (8-16 % of each), the known continuum between the two luminal
+subtypes.
+
 ## How to run
 
 ```bash
 uv venv --python 3.11 .venv
 uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.data          # Stage 1 (Windows path; use .venv/bin/python on Linux/macOS)
+.venv/Scripts/python -m src.models        # Stage 2, ~6 min on a laptop CPU
 .venv/Scripts/python -m pytest -q
 ```
 

@@ -49,3 +49,41 @@ LOWEXPR_MIN_FRAC = 0.10     # ...and must be expressed in >= this fraction of TR
 
 DATASET_COUNTS = PROCESSED / "tumor_counts_pc.parquet"   # samples x protein-coding genes (raw counts)
 DATASET_SAMPLES = PROCESSED / "tumor_samples.csv"        # one row per labelled tumor
+UNLABELLED_COUNTS = PROCESSED / "unlabelled_counts_pc.parquet"  # primary tumors w/o subtype
+UNLABELLED_SAMPLES = PROCESSED / "unlabelled_samples.csv"       # (optional application set)
+
+# ---------------------------------------------------------------- PAM50 genes
+# The 50 classifier genes of Parker JS et al., "Supervised risk predictor of breast
+# cancer based on intrinsic subtypes", J Clin Oncol 2009;27(8):1160-1167, Table/Data
+# Supplement (also distributed as pam50_annotation.txt with the genefu R package).
+# Three symbols are given with their current HGNC names (original name in comment).
+PAM50_GENES = (
+    "ACTR3B", "ANLN", "BAG1", "BCL2", "BIRC5", "BLVRA", "CCNB1", "CCNE1", "CDC20", "CDC6",
+    "NUF2",    # CDCA1
+    "CDH3", "CENPF", "CEP55", "CXXC5", "EGFR", "ERBB2", "ESR1", "EXO1", "FGFR4",
+    "FOXA1", "FOXC1", "GPR160", "GRB7", "KIF2C",
+    "NDC80",   # KNTC2
+    "KRT14", "KRT17", "KRT5", "MAPT", "MDM2", "MELK", "MIA", "MKI67", "MLPH", "MMP11",
+    "MYBL2", "MYC", "NAT1",
+    "ORC6",    # ORC6L
+    "PGR", "PHGDH", "PTTG1", "RRM2", "SFRP1", "SLC39A6", "TMEM45B", "TYMS", "UBE2C", "UBE2T",
+)
+assert len(PAM50_GENES) == 50 and len(set(PAM50_GENES)) == 50
+
+# ---------------------------------------------------------------- Stage 2
+N_FOLDS = 5
+N_TOP_VAR = 2000                 # most variable genes, chosen inside each training fold
+FEATURE_SETS = {"A": "all genes", "B": "PAM50 genes removed"}
+MODELS = ("lr", "mlp", "rf")
+LR_CS = (0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0)   # inner-CV grid for elastic-net LR
+LR_L1_RATIO = 0.5
+LR_INNER_FOLDS = 3
+MLP_HIDDEN = 64
+MLP_DROPOUT = 0.3
+MLP_WEIGHT_DECAY = 1e-3
+MLP_LR = 1e-3
+MLP_MAX_EPOCHS = 500
+MLP_PATIENCE = 30
+MLP_VAL_FRAC = 0.15
+RF_TREES = 500
+MODELS_DIR = PROCESSED / "models"   # fitted fold models (git-ignored, reproducible)
