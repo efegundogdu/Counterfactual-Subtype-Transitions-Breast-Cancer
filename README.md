@@ -75,11 +75,25 @@ present in the data; 35-36 of them fall in set A's top-2000 genes in each fold.
 **Models.** All are class-weighted (`class_weight='balanced'`, i.e. n / (k * n_c); for the
 MLP the same weights are used in the cross-entropy loss).
 
-* *Elastic-net multinomial LR* (scikit-learn, saga, l1_ratio 0.5). C is chosen in each
-  training fold by inner 3-fold CV on macro-F1 with the **one-standard-error rule**
-  (sparsest C within 1 SE of the best). The macro-F1 curve is flat for C >= 0.1, so the
-  raw maximum jumped between 0.1 and 10 (300 vs 2000 non-zero genes) on noise. Chosen C:
-  0.03-1.0, 177-1215 non-zero genes per fold.
+* *Elastic-net multinomial LR* (scikit-learn, saga, l1_ratio 0.5), with **one C shared by
+  all five folds** of a feature set. A counterfactual can only move genes with a non-zero
+  coefficient, so if each fold chose its own C the sparsity and stability metrics of
+  Stage 3 would mostly reflect which fold a tumor fell into. Per-fold choices had given
+  C = 0.03-1.0 and 177-1215 non-zero genes.
+
+  How C is chosen: each outer fold runs an inner stratified 3-fold CV (macro-F1, grid
+  0.01-10) on its own training tumors. The 5 x 3 = 15 scores per C are pooled, and the
+  **one-standard-error rule** picks the sparsest C whose pooled mean is within one SE of
+  the best (`results/tables/lr_c_selection.csv`). Result: **C = 0.1 for both A and B**.
+  This gives 312-335 (A) and 330-364 (B) non-zero genes per fold. The pooled macro-F1
+  curve is flat for C >= 0.1 (A: 0.893 at C = 0.1 vs best 0.896 at C = 0.3). The
+  alternative, the most frequent per-fold 1-SE choice, would have been 0.03, but that
+  came from a 2-2 tie with 0.1 in set A.
+
+  *Caveat:* pooling means the C used for fold k is informed by inner CVs whose data
+  include fold k's tumors. This affects one scalar hyper-parameter only; gene selection,
+  scaling and coefficients stay strictly within the training fold. The pooled SE treats
+  the 15 overlapping scores as independent, so it is optimistic.
 * *MLP* (PyTorch, CPU): 2000 -> 64 (ReLU, dropout 0.3) -> 4, Adam (lr 1e-3, weight
   decay 1e-3), full batch, early stopping on an inner stratified 15 % split (patience 30).
 * *Random forest*: 500 trees, used only as a model-agnostic reference (not differentiable).
@@ -92,12 +106,23 @@ per-subtype precision/recall/F1 in `classification_per_subtype.csv`, Fig. 1):
 
 | Model | Set | Accuracy | Macro-F1 | Balanced acc. | Brier | ECE |
 |---|---|---|---|---|---|---|
-| LR | A | 0.917 | 0.908 | 0.929 | 0.133 | 0.056 |
+| LR | A | 0.924 | 0.912 | 0.932 | 0.116 | 0.043 |
 | MLP | A | 0.893 | 0.882 | 0.895 | 0.159 | 0.041 |
 | RF | A | 0.907 | 0.893 | 0.896 | 0.181 | 0.163 |
-| LR | B | 0.905 | 0.891 | 0.910 | 0.141 | 0.041 |
+| LR | B | 0.914 | 0.899 | 0.913 | 0.128 | 0.039 |
 | MLP | B | 0.891 | 0.880 | 0.895 | 0.163 | 0.049 |
 | RF | B | 0.907 | 0.899 | 0.902 | 0.194 | 0.174 |
+
+Per-subtype F1 (precision / recall for HER2-enriched, n = 78):
+
+| Model | Set | LumA | LumB | HER2-E | Basal | HER2-E P / R |
+|---|---|---|---|---|---|---|
+| LR | A | 0.941 | 0.859 | 0.864 | 0.985 | 0.80 / 0.94 |
+| LR | B | 0.937 | 0.835 | 0.847 | 0.979 | 0.81 / 0.88 |
+| MLP | A | 0.915 | 0.783 | 0.843 | 0.985 | 0.80 / 0.90 |
+| MLP | B | 0.911 | 0.786 | 0.838 | 0.985 | 0.79 / 0.90 |
+| RF | A | 0.928 | 0.818 | 0.842 | 0.985 | 0.87 / 0.82 |
+| RF | B | 0.926 | 0.813 | 0.868 | 0.988 | 0.89 / 0.85 |
 
 Brier = multiclass Brier score (sum over classes, range 0-2); ECE = top-label expected
 calibration error (10 bins). Class weighting shifts probabilities toward minority classes,

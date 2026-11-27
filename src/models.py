@@ -151,33 +151,64 @@ def balanced_weights(y: np.ndarray, n_classes: int = len(CLASSES)) -> np.ndarray
 
 # ---------------------------------------------------------------- fitting
 
-def fit_lr(z: np.ndarray, y: np.ndarray, seed: int) -> LogisticRegression:
-    """Multinomial elastic-net LR (class_weight='balanced').
+def _make_lr(c: float, seed: int) -> LogisticRegression:
+    return LogisticRegression(C=c, l1_ratio=C.LR_L1_RATIO, solver="saga",
+                              class_weight="balanced", max_iter=5000, tol=1e-3,
+                              random_state=seed)
 
-    C is chosen inside the training fold by inner 3-fold CV on macro-F1 with the
-    one-standard-error rule: the smallest (sparsest) C whose mean score is within
-    one SE of the best. The macro-F1 curve is flat for C >= 0.1, so picking the raw
-    maximum jumps between 0.1 and 10 (341 vs 2000 non-zero genes) on noise.
-    """
-    def _lr(c):
-        return LogisticRegression(C=c, l1_ratio=C.LR_L1_RATIO, solver="saga",
-                                  class_weight="balanced", max_iter=5000, tol=1e-3,
-                                  random_state=seed)
 
+def fit_lr(z: np.ndarray, y: np.ndarray, seed: int, c: float) -> LogisticRegression:
+    """Multinomial elastic-net LR (class_weight='balanced') with a fixed C."""
+    return _make_lr(c, seed).fit(z, y)
+
+
+def lr_inner_cv_scores(z: np.ndarray, y: np.ndarray, seed: int) -> np.ndarray:
+    """Inner stratified CV macro-F1, shape (LR_INNER_FOLDS, len(LR_CS)). Training fold only."""
     def _score(c, tr, va):
-        return f1_score(y[va], _lr(c).fit(z[tr], y[tr]).predict(z[va]), average="macro")
+        return f1_score(y[va], _make_lr(c, seed).fit(z[tr], y[tr]).predict(z[va]),
+                        average="macro")
 
     splits = list(StratifiedKFold(C.LR_INNER_FOLDS, shuffle=True, random_state=seed).split(z, y))
     flat = joblib.Parallel(n_jobs=-1)(joblib.delayed(_score)(c, tr, va)
                                       for tr, va in splits for c in C.LR_CS)
-    scores = np.array(flat).reshape(C.LR_INNER_FOLDS, len(C.LR_CS))
-    mean, se = scores.mean(0), scores.std(0, ddof=1) / np.sqrt(C.LR_INNER_FOLDS)
+    return np.array(flat).reshape(C.LR_INNER_FOLDS, len(C.LR_CS))
+
+
+def one_se_choice(scores: np.ndarray) -> tuple[int, int]:
+    """(index of best mean, index of sparsest C within one SE of it); rows = CV splits,
+    columns = C.LR_CS in ascending order (smaller C = stronger penalty = sparser)."""
+    mean = scores.mean(0)
+    se = scores.std(0, ddof=1) / np.sqrt(scores.shape[0])
     best = int(mean.argmax())
-    chosen = int(np.flatnonzero(mean >= mean[best] - se[best])[0])   # Cs ascending
-    lr = _lr(C.LR_CS[chosen]).fit(z, y)
-    lr.inner_cv_ = {"Cs": list(C.LR_CS), "mean_f1": mean.tolist(), "se": se.tolist(),
-                    "C_best": C.LR_CS[best], "C_1se": C.LR_CS[chosen]}
-    return lr
+    return best, int(np.flatnonzero(mean >= mean[best] - se[best])[0])
+
+
+def select_global_lr_c(lc: pd.DataFrame, y: np.ndarray, folds: pd.Series, fs: str,
+                       seed: int) -> tuple[float, pd.DataFrame]:
+    """One C for all outer folds of a feature set.
+
+    Every outer fold runs its own inner 3-fold CV on its training tumors; the
+    5 x 3 = 15 macro-F1 values per C are pooled and the pooled one-SE rule is
+    applied. Caveat: pooling means fold k's C is informed by inner CVs whose data
+    include fold k's tumors. This touches one scalar hyper-parameter, never the
+    gene selection or the coefficients, and it was chosen deliberately so that
+    every fold's model has comparable sparsity for the counterfactual analysis.
+    The pooled SE treats the 15 values as independent, so it is optimistic.
+    """
+    rows = []
+    for k in range(C.N_FOLDS):
+        tr = (folds != k).to_numpy()
+        pre = FoldPreprocessor(fs).fit(lc[tr])
+        s = lr_inner_cv_scores(pre.transform(lc[tr]), y[tr], seed)
+        for i in range(s.shape[0]):
+            for j, c in enumerate(C.LR_CS):
+                rows.append({"feature_set": fs, "outer_fold": k, "inner_fold": i, "C": c,
+                             "macro_f1": s[i, j]})
+    df = pd.DataFrame(rows)
+    pooled = df.pivot_table(index=["outer_fold", "inner_fold"], columns="C",
+                            values="macro_f1")[list(C.LR_CS)].to_numpy()
+    _, chosen = one_se_choice(pooled)
+    return C.LR_CS[chosen], df
 
 
 def fit_mlp(z: np.ndarray, y: np.ndarray, seed: int) -> tuple[MLP, dict]:
@@ -240,8 +271,13 @@ def run_crossfit(models=C.MODELS, feature_sets=tuple(C.FEATURE_SETS), seed: int 
     C.MODELS_DIR.mkdir(parents=True, exist_ok=True)
     folds.to_csv(C.MODELS_DIR / "folds.csv")
 
-    oof_rows, info_rows = [], []
+    oof_rows, info_rows, inner_rows = [], [], []
     for fs in feature_sets:
+        if "lr" in models:
+            lr_c, inner = select_global_lr_c(lc, y_all, folds, fs, seed)
+            inner_rows.append(inner.assign(seed=seed, C_global=lr_c))
+            if verbose:
+                print(f"[{fs}] global LR C = {lr_c}", flush=True)
         for k in range(C.N_FOLDS):
             tr = (folds != k).to_numpy()
             te = ~tr
@@ -254,10 +290,10 @@ def run_crossfit(models=C.MODELS, feature_sets=tuple(C.FEATURE_SETS), seed: int 
                 t0 = time.time()
                 extra = {}
                 if m == "lr":
-                    est = fit_lr(ztr, y_all[tr], seed)
+                    est = fit_lr(ztr, y_all[tr], seed, lr_c)
                     joblib.dump(est, out / f"fold{k}.joblib")
                     proba = est.predict_proba(zte)
-                    extra = {"C": est.inner_cv_["C_1se"], "C_best": est.inner_cv_["C_best"],
+                    extra = {"C": lr_c,
                              "n_nonzero_genes": int((np.abs(est.coef_).sum(0) > 0).sum())}
                 elif m == "mlp":
                     est, extra = fit_mlp(ztr, y_all[tr], seed)
@@ -288,7 +324,30 @@ def run_crossfit(models=C.MODELS, feature_sets=tuple(C.FEATURE_SETS), seed: int 
                 oof_rows.append(df)
                 if verbose:
                     print(f"[{fs}] fold {k} {m}: {dt:.1f}s {extra}", flush=True)
-    return pd.concat(oof_rows).rename_axis("patient").reset_index(), pd.DataFrame(info_rows)
+    inner = pd.concat(inner_rows, ignore_index=True) if inner_rows else pd.DataFrame()
+    return (pd.concat(oof_rows).rename_axis("patient").reset_index(), pd.DataFrame(info_rows),
+            inner)
+
+
+def summarize_lr_c_selection(inner: pd.DataFrame) -> pd.DataFrame:
+    """Per feature set: per-fold 1-SE choice, most frequent of those, pooled 1-SE choice."""
+    out = []
+    for fs, g in inner.groupby("feature_set"):
+        per_fold = {}
+        for k, gk in g.groupby("outer_fold"):
+            s = gk.pivot(index="inner_fold", columns="C", values="macro_f1")[list(C.LR_CS)]
+            per_fold[k] = C.LR_CS[one_se_choice(s.to_numpy())[1]]
+        pooled = g.pivot_table(index=["outer_fold", "inner_fold"], columns="C",
+                               values="macro_f1")[list(C.LR_CS)]
+        mean = pooled.mean(axis=0)
+        se = pooled.std(axis=0, ddof=1) / np.sqrt(len(pooled))
+        mode = pd.Series(per_fold).mode().min()
+        for c in C.LR_CS:
+            out.append({"feature_set": fs, "C": c, "pooled_mean_f1": mean[c],
+                        "pooled_se": se[c],
+                        "n_folds_choosing_C_1se": sum(v == c for v in per_fold.values()),
+                        "most_frequent_C": mode, "C_global_pooled_1se": g["C_global"].iloc[0]})
+    return pd.DataFrame(out)
 
 
 # ---------------------------------------------------------------- loading for Stage 3
@@ -361,10 +420,16 @@ def evaluate(oof: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
 
 def main() -> None:
     t0 = time.time()
-    oof, info = run_crossfit()
+    oof, info, inner = run_crossfit()
     C.TABLES.mkdir(parents=True, exist_ok=True)
     oof.to_csv(C.TABLES / "oof_predictions.csv", index=False)
     info.to_csv(C.TABLES / "crossfit_fold_info.csv", index=False)
+    inner.to_csv(C.TABLES / "lr_inner_cv_scores.csv", index=False)
+    csel = summarize_lr_c_selection(inner)
+    csel.to_csv(C.TABLES / "lr_c_selection.csv", index=False)
+    with pd.option_context("display.width", 200, "display.precision", 4):
+        print(csel)
+        print(info[info.model == "lr"][["feature_set", "fold", "C", "n_nonzero_genes"]])
     overall, per_class, cms = evaluate(oof)
     overall.to_csv(C.TABLES / "classification_metrics.csv", index=False)
     per_class.to_csv(C.TABLES / "classification_per_subtype.csv", index=False)

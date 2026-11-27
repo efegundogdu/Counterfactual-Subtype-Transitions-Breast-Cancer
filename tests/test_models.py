@@ -5,7 +5,7 @@ import torch
 from src import config as C
 from src.models import (FoldPreprocessor, LogCPMClassifier, MLP, Standardize,
                         balanced_weights, expected_calibration_error, make_folds,
-                        multiclass_brier)
+                        multiclass_brier, one_se_choice)
 
 
 def _toy_logcpm(n=60, g=30, seed=0):
@@ -53,6 +53,18 @@ def test_balanced_weights_match_sklearn_formula():
     y = np.array([0] * 6 + [1] * 3 + [2] * 1 + [3] * 2)
     w = balanced_weights(y)
     np.testing.assert_allclose(w, 12 / (4 * np.array([6, 3, 1, 2])))
+
+
+def test_one_se_picks_sparsest_within_one_se():
+    # columns = C ascending; best mean is the last column, the 2nd is within 1 SE
+    scores = np.array([[0.80, 0.89, 0.91, 0.91],
+                       [0.82, 0.91, 0.92, 0.93],
+                       [0.81, 0.90, 0.92, 0.92]])
+    best, chosen = one_se_choice(scores)
+    assert best == 3
+    # SE of best = 0.01/sqrt(3) = 0.00577 -> threshold 0.9142; col 2 mean 0.9167 passes,
+    # col 1 mean 0.90 does not
+    assert chosen == 2
 
 
 def test_brier_and_ece_bounds():
