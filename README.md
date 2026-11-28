@@ -174,7 +174,7 @@ Per-subtype F1 (precision / recall for HER2-enriched, n = 78):
 | LR | B | 0.937 | 0.835 | 0.847 | 0.979 | 0.81 / 0.88 |
 | MLP | A | 0.915 | 0.783 | 0.843 | 0.985 | 0.80 / 0.90 |
 | MLP | B | 0.911 | 0.786 | 0.838 | 0.985 | 0.79 / 0.90 |
-| RF | A | 0.928 | 0.818 | 0.842 | 0.985 | 0.87 / 0.82 |
+| RF | A | 0.928 | 0.818 | 0.842 | 0.985 | 0.86 / 0.82 |
 | RF | B | 0.926 | 0.813 | 0.868 | 0.988 | 0.89 / 0.85 |
 
 Brier = multiclass Brier score (sum over classes, range 0-2); ECE = top-label expected
@@ -184,7 +184,7 @@ be reachable.
 
 Removing the PAM50 genes costs only ~1 point of macro-F1: the subtype signal is spread over
 many co-expressed genes. Basal-like is almost perfectly separated (F1 0.98-0.99); most
-errors are LumA <-> LumB (8-16 % of each), the known continuum between the two luminal
+errors are LumA <-> LumB (6-16 % of each), the known continuum between the two luminal
 subtypes.
 
 ## Counterfactuals (Stage 3)
@@ -464,13 +464,13 @@ level of direction and pathway, not of exact genes.
 
 **Survival** (overall survival, `borderline_survival.csv`).
 
-* **Events.** There are 152 deaths in total. The low-cost groups have 13-15 deaths, so the
+* **Events.** There are 126 deaths among the 945 tumours (943 with follow-up). The low-cost groups have 13-15 deaths, so the
   analysis was run for them. The model-borderline group has only 7-9 deaths, below the
   pre-set minimum of 10, so no survival test was run for it.
 * **Results.** No association survives adjustment. The log-rank p-values are 0.08 and
   0.46 (set A, overall and within-subtype definitions) and 0.10 and 0.04 (set B). Cox
   models adjusted for age, stage III/IV and subtype give HRs of 1.18-1.69, all with 95 %
-  CIs including 1 (p >= 0.09).
+  CIs including 1 (p >= 0.086).
 * **Power.** With ~15 events, the analysis has power only for large effects.
 * **Implementation.** The log-rank and Cox (Breslow ties) code is our own, because
   lifelines requires pandas < 3. It was checked against lifelines 0.30 on this cohort:
@@ -518,7 +518,7 @@ Values are medians over the 12 transition directions, with the range in brackets
 
 | | LR A | LR B | MLP consensus A | MLP consensus B |
 |---|---|---|---|---|
-| Jaccard with DE top-100 | 0.08 (0.04-0.14) | 0.07 (0.04-0.15) | 0.01 (0-0.14) | 0.01 (0-0.11) |
+| Jaccard with DE top-100 | 0.08 (0.04-0.14) | 0.07 (0.04-0.14) | 0.01 (0-0.14) | 0.01 (0-0.10) |
 | Share of CF genes in DE top-100 | 0.21 | 0.18 | 0.02 | 0.02 |
 | Share of CF genes DE-significant | 0.88 | 0.89 | 0.94 | 0.93 |
 | Median DE rank of CF genes (of ~2,125) | 322 | 363 | 699 | 698 |
@@ -537,8 +537,8 @@ Values are medians over the 12 transition directions, with the range in brackets
 * **Best and worst agreement.**
   * Best for the luminal pair: LR A Jaccard 0.13-0.14; 52 % of the LumB->LumA CF genes are
     in the DE top-100.
-  * Worst for moves out of Basal (Jaccard 0.04-0.06), which are also the most expensive
-    transitions (Stage 4).
+  * Worst for moves from Basal to the luminal subtypes (Jaccard 0.04-0.06), which are also
+    the most expensive transitions (Stage 4).
 * **MLP consensus.** Its genes overlap the DE top-100 even less (median 1-2 %), although 94 %
   of them are DE-significant. The MLP spreads the change over many moderately DE genes.
 
@@ -629,7 +629,7 @@ Results:
   * A typical LR counterfactual changes only 5-20 genes. Only genes near the top of that
     ranking are used.
   * ESR1 ranks 19th or lower in every direction. In LumB->HER2-E, GRB7 ranks 1st and ERBB2
-    4th.
+    6th.
 * **Set B.** GATA3, XBP1, SOX10 and EN1 remain available but are never selected by the LR.
   The MLP consensus picks XBP1 in 5 directions, with share <= 0.12.
 
@@ -649,8 +649,8 @@ Results:
 * **DE is dominated by estrogen response.** Estrogen Response Early/Late are significant in
   18/16 of the DE lists; proliferation (E2F, G2-M, mitotic spindle) only for LumA vs LumB.
 * **Counterfactuals are dominated by proliferation.**
-  * LR lists: E2F Targets, G2-M Checkpoint or Mitotic Spindle in 15 lists; estrogen response
-    in only 3-4.
+  * LR lists: E2F Targets, G2-M Checkpoint or Mitotic Spindle in 18 lists (10 in A, 8 in B);
+    estrogen response in only 3.
   * Proliferation is up for LumA->LumB, LumA->HER2-E and LumA->Basal, and down for
     LumB/HER2-E/Basal->LumA. The MLP consensus shows the same pattern.
   * For HER2-E, GO BP adds ERBB signalling / peptidyl-tyrosine phosphorylation
@@ -677,7 +677,7 @@ All in `cf_gene_list_robustness.csv` unless noted.
   genes from the same programmes (shared Hallmark terms, 100 % direction agreement on shared
   genes; Stage 4).
 * **Set A vs set B (LR).**
-  * Median Jaccard 0.55. Excluding the PAM50 genes of set A, it is 0.64 (range 0.39-0.74).
+  * Median Jaccard 0.55. Excluding the PAM50 genes of set A, it is 0.66 (range 0.38-0.74).
   * 218 of the 690 set-B gene-direction entries (97 distinct genes) are new in set B.
   * Half of the new entries correlate at |r| > 0.7 with a PAM50 gene in the same direction's
     set-A list (median |r| 0.70; `set_b_transition_genes.csv`).
@@ -748,12 +748,12 @@ directions:
 
 | Set | Comparison | Gene Jaccard | Module Jaccard (random) | Composition cosine (random) | Module direction agreement |
 |---|---|---|---|---|---|
-| A | LR vs DE | 0.08 | 0.23 (0.36) | 0.61 (0.75) | 1.00 |
-| A | MLP consensus vs DE | 0.01 | 0.31 (0.41) | 0.57 (0.82) | 1.00 |
+| A | LR vs DE | 0.08 | 0.22 (0.36) | 0.61 (0.75) | 1.00 |
+| A | MLP consensus vs DE | 0.01 | 0.31 (0.42) | 0.57 (0.81) | 1.00 |
 | A | LR vs MLP consensus | 0.11 | 0.38 (0.37) | 0.80 (0.75) | 1.00 |
 | B | LR vs DE | 0.07 | 0.22 (0.37) | 0.61 (0.74) | 1.00 |
 | B | MLP consensus vs DE | 0.01 | 0.27 (0.42) | 0.61 (0.82) | 1.00 |
-| B | LR vs MLP consensus | 0.12 | 0.32 (0.37) | 0.86 (0.75) | 1.00 |
+| B | LR vs MLP consensus | 0.12 | 0.32 (0.37) | 0.85 (0.75) | 1.00 |
 
 * **Agreement rises at module level, but against DE it stays below chance.**
   * Module-level Jaccard is higher than gene-level Jaccard, as expected.
@@ -770,7 +770,7 @@ directions:
     module, against 45 % of the universe. The MLP spreads its changes over weakly
     co-expressed genes.
 * **The two models agree at programme level.** LR and MLP consensus share few genes (gene
-  Jaccard 0.11-0.12) but have similar module compositions (cosine 0.80-0.86, above the
+  Jaccard 0.11-0.12) but have similar module compositions (cosine 0.80-0.85, above the
   random 0.75).
 
 So the Stage 5 conclusion holds at module level: the classifiers and DE emphasise different
@@ -787,7 +787,7 @@ member in each direction; rho is the fold-averaged Spearman correlation with the
 
 | Known gene | Module | LR A: gene itself selected / module used (directions) | LR A representative (rho) | LR B representative (rho) |
 |---|---|---|---|---|
-| ESR1, PGR, FOXA1, GATA3, XBP1 | M2 luminal | ESR1 3/12, FOXA1 3/10, others 0 / module 10-12 | IGF1R (0.50-0.63), BCL2 (0.57-0.62), CCDC170 (0.62-0.81) | IGF1R, CCDC170, PRLR (0.43-0.46) |
+| ESR1, PGR, FOXA1, GATA3, XBP1 | M2 luminal | ESR1 3/12, FOXA1 3/10, others 0 / module 10-12 | IGF1R (0.50-0.63), BCL2 (0.52-0.62), CCDC170 (0.62-0.81) | IGF1R, CCDC170, PRLR (0.43-0.51) |
 | KRT5, KRT14 | M4 basal | 0 / 7-8 | FOXC1 (0.64 / 0.54), KRT17 (0.86-0.89) | ROPN1 (0.66-0.69), STAC2, CHODL |
 | SOX10 | M4 basal | 0 / 7 | FOXC1 | ROPN1, STAC2 |
 | ERBB2, GRB7 | M40 HER2 amplicon | 10 / 10, 6 / 6 | the other gene (0.67) | MIEN1 (0.53), PGAP3 (0.75) |
@@ -800,7 +800,7 @@ member in each direction; rho is the fold-averaged Spearman correlation with the
   * It uses the basal module in 7-8 directions, mainly through FOXC1.
 * **Direction.**
   * The representative's change, mapped onto the marker through the sign of rho, points the
-    DE way in 80-100 % of directions (luminal module in set A: 67-83 %).
+    DE way in 75-100 % of directions (luminal module in set A: 67-83 %).
   * The exceptions are the directions with small DE differences, such as LumA <-> LumB for
     ESR1 (log2FC 0.24).
 * **MLP consensus.** It uses the luminal module in only 5 directions, through
@@ -1018,7 +1018,7 @@ cohorts' model gene spaces (1,098 shared genes in set A).
   | LR vs DE gene Jaccard | 0.08 | 0.05 |
   | Share of LR genes that are DE | 0.88 | 0.90 |
   | Direction concordance with DE | 0.97 | 0.91 |
-  | LR vs DE core-module Jaccard (random lists) | 0.23 (0.36) | 0.31 (0.43) |
+  | LR vs DE core-module Jaccard (random lists) | 0.22 (0.36) | 0.31 (0.43) |
   | LR vs DE composition cosine (random) | 0.61 (0.75) | 0.56 (0.66) |
 
 * **Module usage replicates.** METABRIC modules (set A): 1,074 modules, 42 core; cut height
