@@ -104,3 +104,17 @@ MLP_CONSENSUS_FRAC = 0.6            # MLP consensus gene: changed in >= 60 % of 
 BORDERLINE_FRAC = 0.10              # "borderline" = lowest-cost 10 % of tumours
 TOP_GENES_PER_PAIR = 15             # Fig 4
 MIN_SURVIVAL_EVENTS = 10            # survival analysis only if each group has >= this many deaths
+
+# ---------------------------------------------------------------- Stage 5
+DE_ALPHA = 0.05                     # BH-adjusted Wilcoxon p for "differentially expressed"
+DE_TOP_N = 100                      # top-N DE genes / CF genes compared per pair
+KNOWN_GENES = {                     # known-biology table
+    "luminal": ("ESR1", "PGR", "FOXA1", "GATA3", "XBP1"),
+    "HER2 amplicon": ("ERBB2", "GRB7", "STARD3"),
+    "basal": ("FOXC1", "KRT5", "KRT14", "KRT17", "SOX10", "EN1"),
+}
+ENRICHR_LIBRARIES = ("MSigDB_Hallmark_2020", "GO_Biological_Process_2025")
+GENESET_DIR = DATA / "external" / "genesets"   # Enrichr libraries, downloaded once (gseapy)
+ENRICH_MIN_GENES = 5                # skip enrichment for gene lists shorter than this
+ENRICH_ALPHA = 0.05                 # BH-adjusted p for a significant term
+GROUP_TEST_PERMUTATIONS = 5000      # within-stratum permutations, CF-only gene x patient group

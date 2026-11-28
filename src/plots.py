@@ -352,3 +352,159 @@ def figs_patient_cost(pc, path=None):
     fig.savefig(path, dpi=DPI)
     plt.close(fig)
     return path
+
+
+# ---------------------------------------------------------------- Stage 5
+
+DIV = LinearSegmentedColormap.from_list("div", ["#164a8c", DIV_DOWN, "#a9c8ee", "#efeeea",
+                                                "#f5b597", DIV_UP, "#9c3a10"])
+NA_GRAY = "#d6d5d0"
+VARIANT_STYLE = {("lr", "A"): (CAT[0], "o", "LR, set A"), ("lr", "B"): (CAT[0], "s", "LR, set B"),
+                 ("mlp_consensus", "A"): (CAT[1], "o", "MLP consensus, set A"),
+                 ("mlp_consensus", "B"): (CAT[1], "s", "MLP consensus, set B")}
+
+
+def _pair_labels():
+    from .transitions import PAIRS
+    return PAIRS, [f"{SUBTYPE_LABEL[s]} -> {SUBTYPE_LABEL[t]}" for s, t in PAIRS]
+
+
+def fig5_de_vs_cf(cmp_, path=None):
+    """Agreement of counterfactual transition genes with the Wilcoxon DE baseline, per
+    transition direction: Jaccard with DE top-100, share of CF genes that are DE-significant,
+    and median DE rank of the CF genes."""
+    _style()
+    pairs, labels = _pair_labels()
+    panels = [("jaccard", "Jaccard: CF top genes vs DE top-100", (0, None)),
+              ("share_cf_de_significant", "Share of CF genes DE-significant (BH < 0.05)",
+               (0, 1.02)),
+              ("cf_median_de_rank", "Median DE rank of CF genes (1 = largest |log2FC|)",
+               (0, None))]
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 4.6), constrained_layout=True, sharey=True)
+    y = np.arange(len(pairs))[::-1]
+    off = dict(zip(VARIANT_STYLE, (-0.27, -0.09, 0.09, 0.27)))
+    for ax, (col, title, xlim) in zip(axes, panels):
+        for key, (color, marker, lab) in VARIANT_STYLE.items():
+            d = cmp_[(cmp_.variant == key[0]) & (cmp_.feature_set == key[1])]
+            d = d.set_index(["source", "target"]).reindex(pairs)
+            ax.scatter(d[col], y + off[key], s=26, color=color, marker=marker,
+                       edgecolor="white", linewidth=0.8, label=lab, zorder=3)
+        ax.set_title(title, loc="left", fontsize=8)
+        ax.set_xlim(*xlim)
+        _recessive(ax, grid_axis="x")
+        ax.tick_params(axis="y", length=0)
+    axes[0].set_yticks(y, labels)
+    axes[0].set_ylabel("Transition (source -> target)")
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="outside upper center", ncol=4, frameon=False)
+    fig.supxlabel("LR: all genes its counterfactuals change (29-87 per direction); MLP "
+                  "consensus: top 100.  DE restricted to the model gene universe of each set.",
+                  fontsize=7, color=INK_MUTED)
+    path = path or C.FIGURES / "fig5_de_vs_cf.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
+def fig6_known_biology(kb, path=None):
+    """Known subtype genes x transition directions: DE log2FC next to the signed selection
+    frequency of the counterfactuals (LR A, LR B, MLP consensus A). Gray = gene not available
+    to that model (not among the fold features)."""
+    _style()
+    pairs, labels = _pair_labels()
+    genes = list(dict.fromkeys(kb["gene"]))
+    groups = kb.drop_duplicates("gene").set_index("gene")["group"].reindex(genes)
+    k = kb.set_index(["gene", "source", "target"])
+    idx = [(g, s, t) for g in genes for s, t in pairs]
+
+    def mat(col):
+        return k.loc[idx, col].to_numpy(float).reshape(len(genes), len(pairs))
+
+    panels = [("DE (Wilcoxon): log2FC, target minus source", mat("de_log2fc"), None, 6.5)]
+    for fs, var, name in (("A", "lr", "LR, set A"), ("B", "lr", "LR, set B"),
+                          ("A", "mlp_consensus", "MLP consensus, set A")):
+        f = mat(f"{fs}_{var}_freq") * np.sign(np.nan_to_num(mat(f"{fs}_{var}_median_change")))
+        avail = mat(f"{fs}_n_folds_feature") > 0
+        panels.append((f"CF {name}: signed share of tumours", f, avail, 1.0))
+    fig, axes = plt.subplots(1, 4, figsize=(15, 5.6), constrained_layout=True, sharey=True)
+    for ax, (title, M, avail, vmax) in zip(axes, panels):
+        ax.add_patch(plt.Rectangle((-0.5, -0.5), len(pairs), len(genes), color=NA_GRAY,
+                                   zorder=0))
+        mask = np.isnan(M) if avail is None else ~avail
+        im = ax.imshow(np.ma.masked_where(mask, M), cmap=DIV, vmin=-vmax, vmax=vmax,
+                       aspect="auto", zorder=1)
+        if avail is None:
+            ns = ~(mat("de_padj") < C.DE_ALPHA)
+            for i, j in zip(*np.where(ns)):
+                ax.text(j, i, "ns", ha="center", va="center", fontsize=5, color=INK_MUTED,
+                        zorder=2)
+        ax.set_xticks(range(len(pairs)), labels, rotation=60, ha="right", fontsize=6.5)
+        ax.set_title(title, loc="left", fontsize=8)
+        ax.tick_params(length=0)
+        for s in ax.spines.values():
+            s.set_visible(False)
+        gv = groups.to_numpy()
+        for b in np.where(gv[1:] != gv[:-1])[0]:
+            ax.axhline(b + 0.5, color="white", lw=2.5, zorder=3)
+        cb = fig.colorbar(im, ax=ax, orientation="horizontal", shrink=0.8, pad=0.01, aspect=30)
+        cb.outline.set_visible(False)
+        cb.ax.tick_params(labelsize=6)
+    axes[0].set_yticks(range(len(genes)),
+                       [f"{g}*" if g in C.PAM50_GENES else g for g in genes])
+    fig.supxlabel("Rows grouped: luminal | HER2 amplicon | basal.   * = PAM50 gene.   ns = DE "
+                  "not significant (BH >= 0.05).   Gray = not among the model's fold features "
+                  "(PAM50 genes in set B; STARD3 never in the top-2000 variance genes).   "
+                  "CF sign = direction of the median change.", fontsize=7, color=INK_MUTED)
+    path = path or C.FIGURES / "fig6_known_biology.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
+def fig7_enrichment(enr, library="MSigDB_Hallmark_2020", path=None):
+    """Hallmark enrichment per transition direction: signed -log10 BH p (up-genes positive,
+    down-genes negative) for DE top-100, LR and MLP-consensus transition genes, sets A and B.
+    Only cells with BH < 0.05 are coloured."""
+    _style()
+    pairs, labels = _pair_labels()
+    e = enr[(enr["library"] == library) & enr["significant"]]
+    terms = e.groupby("Term").size().sort_values(ascending=False).index.tolist()
+    srcs = [("DE", "DE top-100"), ("lr", "LR transition genes"),
+            ("mlp_consensus", "MLP consensus genes")]
+    fig, axes = plt.subplots(2, 3, figsize=(14, 8.4), constrained_layout=True, sharey=True,
+                             sharex=True)
+    vmax = 8
+    im = None
+    for r, fs in enumerate(C.FEATURE_SETS):
+        for c, (var, name) in enumerate(srcs):
+            ax = axes[r, c]
+            M = np.full((len(terms), len(pairs)), np.nan)
+            d = e[(e.variant == var) & (e.feature_set == fs)]
+            for _, row in d.iterrows():
+                i, j = terms.index(row["Term"]), pairs.index((row["source"], row["target"]))
+                v = -np.log10(row["padj"]) * (1 if row["direction"] == "up" else -1)
+                if np.isnan(M[i, j]) or abs(v) > abs(M[i, j]):
+                    M[i, j] = v
+            ax.add_patch(plt.Rectangle((-0.5, -0.5), len(pairs), len(terms), color="#f7f6f3",
+                                       zorder=0))
+            im = ax.imshow(np.ma.masked_invalid(M), cmap=DIV, vmin=-vmax, vmax=vmax,
+                           aspect="auto", zorder=1)
+            ax.set_title(f"{name} | {FS_LABEL[fs]}", loc="left", fontsize=8)
+            ax.set_xticks(range(len(pairs)), labels, rotation=60, ha="right", fontsize=6.5)
+            ax.set_yticks(range(len(terms)), terms, fontsize=7)
+            ax.set_xticks(np.arange(-0.5, len(pairs)), minor=True)
+            ax.set_yticks(np.arange(-0.5, len(terms)), minor=True)
+            ax.grid(which="minor", color="white", lw=1)
+            ax.tick_params(which="both", length=0)
+            for s in ax.spines.values():
+                s.set_visible(False)
+    cb = fig.colorbar(im, ax=axes, shrink=0.5,
+                      label="signed -log10 BH p  (+ up-genes, - down-genes)")
+    cb.outline.set_visible(False)
+    fig.supxlabel(f"{library.replace('_', ' ')}; background = model gene universe of the set; "
+                  "empty = not significant (BH >= 0.05) or fewer than 5 genes in the list",
+                  fontsize=7, color=INK_MUTED)
+    path = path or C.FIGURES / "fig7_enrichment_hallmark.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path

@@ -420,6 +420,221 @@ level of direction and pathway, not of exact genes.
   the log-rank statistic is identical, and the Cox coefficients agree to 3 decimals
   (lifelines uses Efron ties).
 
+## Counterfactual genes versus differential expression (Stage 5)
+
+Code: `src/de_compare.py` (~40 s; reads the Stage 3 cache and the Stage 4 tables).
+
+### Method
+
+* **DE baseline.**
+  * Test: two-sided Wilcoxon rank-sum test on log2(CPM+1) for each subtype pair, using all 945
+    tumours and the 15,190 expressed genes. This is descriptive: no model is fitted, so
+    cross-fitting is not needed.
+  * BH correction within each pair.
+  * log2FC = difference of the group means of log2(CPM+1), target minus source.
+  * Output: `de_wilcoxon.csv.gz`.
+* **Fair comparison.** A counterfactual can only change genes its fold model was given. The DE
+  ranking is therefore restricted to the model gene universe of each set: the union of the
+  per-fold top-2000 variance genes (2,126 genes in A, 2,124 in B).
+  * DE top-100 = the 100 genes with BH p < 0.05 and the largest |log2FC|.
+  * Restricting matters most for LumA vs LumB: 18 % of the unrestricted DE top-100 lies
+    outside the set-A universe, against 0 % for every other pair
+    (`de_top_in_model_universe.csv`).
+* **Counterfactual (CF) lists.**
+  * Per transition direction: the genes ranked by selection frequency (Stage 4).
+  * The LR changes only 29-87 genes per direction, so its whole list is used. The MLP
+    consensus contributes its top 100.
+  * DE is symmetric within a pair, so S->T and T->S share one DE list. CF lists are
+    direction-specific.
+* **Metrics** (`de_vs_cf_comparison.csv`):
+  * Jaccard with the DE top-100;
+  * the share of CF genes that are DE-significant;
+  * the median DE rank of the CF genes;
+  * direction concordance (sign of the CF change vs sign of the log2FC);
+  * two Spearman correlations:
+    * over the whole universe, CF selection frequency (0 if never selected) vs DE |log2FC|;
+    * within the CF list.
+
+### DE and the counterfactuals answer different questions
+
+Values are medians over the 12 transition directions, with the range in brackets.
+
+| | LR A | LR B | MLP consensus A | MLP consensus B |
+|---|---|---|---|---|
+| Jaccard with DE top-100 | 0.08 (0.04-0.14) | 0.07 (0.04-0.15) | 0.01 (0-0.14) | 0.01 (0-0.11) |
+| Share of CF genes in DE top-100 | 0.21 | 0.18 | 0.02 | 0.02 |
+| Share of CF genes DE-significant | 0.88 | 0.89 | 0.94 | 0.93 |
+| Median DE rank of CF genes (of ~2,125) | 322 | 363 | 699 | 698 |
+| Direction concordance with DE | 0.97 | 0.95 | 1.00 | 1.00 |
+| Spearman, whole universe | 0.13 | 0.12 | 0.12 | 0.11 |
+
+* **Mostly DE, rarely top DE.** Almost all counterfactual genes are DE between the two
+  subtypes (88-94 %), and they move in the DE direction (95-100 %). Few of them are among the
+  100 most strongly changed genes.
+* **Why.**
+  * DE ranks genes by the size of the mean difference.
+  * The counterfactual ranks genes by how cheaply they move the classifier. For the LR this is
+    the logit change per log2 unit, |w_target - w_source| / sd. The L1 cost is paid per log2
+    unit, so a gene with a strong but widely spread signal is expensive to use.
+  * Correlated genes also share or lose their weight in the elastic net.
+* **Best and worst agreement.**
+  * Best for the luminal pair: LR A Jaccard 0.13-0.14; 52 % of the LumB->LumA CF genes are
+    in the DE top-100.
+  * Worst for moves out of Basal (Jaccard 0.04-0.06), which are also the most expensive
+    transitions (Stage 4).
+* **MLP consensus.** Its genes overlap the DE top-100 even less (median 1-2 %), although 94 %
+  of them are DE-significant. The MLP spreads the change over many moderately DE genes.
+
+![DE vs CF](results/figures/fig5_de_vs_cf.png)
+
+### Counterfactual-only genes
+
+`cf_only_genes.csv` lists the CF-list genes that are not in the DE top-100. For the LR there
+are 529 such gene-direction entries in set A and 559 in set B.
+
+* **DE but below the top 100.** 465 (A) and 495 (B) of them are DE-significant, only
+  lower-ranked. Their direction matches DE in 92-93 %.
+* **Not DE at all.** 64 entries in each set (35 distinct genes) are not DE (BH >= 0.05). Only
+  66-72 % of these move in the DE direction, so they act as model-specific adjusters.
+  * 45 of the 64 occur in transitions into or out of LumB.
+  * Example: FADS1 rises in 98 % of Basal->LumB counterfactuals with no mean difference
+    (log2FC 0.07, BH p = 0.35).
+
+**Do CF-only genes matter in specific patient groups?** (`cf_only_patient_groups.csv`)
+
+* **Test.** For each CF-only gene of the main LR, selection (|change| > 0.1) was compared
+  between a patient group and the other tumours of the same transition direction. The groups
+  are clinical ER+, clinical HER2+, Stage 4 low-cost, and Stage 4 model-borderline.
+* **Adjustment.** Analyses were stratified by tertile of the number of genes the
+  counterfactual changes. Tumours that are further away need more genes, which would
+  otherwise make every gene look group-specific.
+* **p-values.** From 5,000 within-stratum permutations of the CMH statistic. The asymptotic
+  CMH p was unreliable with the sparse cells here; it reached 1e-37 for 12/37 vs 0. BH
+  correction was applied over the 3,608 testable tests (of 4,352; a test needs at least
+  5 tumours in and out of the group, and at least one selected and one unselected tumour).
+
+Results:
+
+* **Clinical HER2+ luminal tumours.**
+  * 7 group-specific genes in set A and 8 in set B, all biologically coherent.
+  * To leave their subtype towards Basal or LumA, their counterfactuals lower the HER2
+    amplicon. In set A this is ERBB2 or GRB7. Example: LumB->Basal, ERBB2 is selected in 27 %
+    of HER2+ vs 0 % of HER2- tumours (BH p = 0.009).
+  * In set B, where ERBB2 and GRB7 are absent, the same role is taken by the amplicon
+    neighbours MIEN1 and PGAP3. Example: LumB->Basal, MIEN1 38 % vs 5 %.
+  * So, for this subgroup the counterfactual reports a patient-specific HER2-amplicon
+    component that a pooled subtype-vs-subtype DE does not single out.
+* **Low-cost and model-borderline tumours.** 20-49 group-specific genes per set. These are
+  mostly proliferation genes (TPX2, KIF14, ASPM, UBE2C, NUF2), chosen less often by tumours
+  that are already close to the target. For example, LumA->Basal: TPX2 in 32 % of low-cost
+  vs 71 % of other tumours.
+* **ER status.** 0 group-specific genes in set A and 1 in set B (PPP1R14C, Her2->Basal),
+  so ER status adds nothing beyond subtype.
+
+### Known biology
+
+`known_biology.csv` gives, per gene and direction:
+
+* DE log2FC and BH p;
+* whether the gene is a fold feature, whether it has a non-zero LR coefficient, and its LR
+  log2-unit weight rank;
+* LR and MLP-consensus selection frequency and median change.
+
+`known_biology_summary.csv` gives one row per gene.
+
+| Gene | DE in directions (of 12) | Set-A feature / LR non-zero (folds) | LR A: directions selected (max share) | Note |
+|---|---|---|---|---|
+| ESR1* | 12 | 5 / 5 | 3 (0.03) | log2-unit weight rank >= 19, so it is outcompeted by cheaper genes |
+| PGR* | 12 | 5 / 5 | 0 | |
+| FOXA1* | 10 | 5 / 5 | 3 (0.09) | |
+| GATA3 | 10 | 5 / 4 | 0 | |
+| XBP1 | 10 | 5 / 5 | 0 | |
+| ERBB2* | 10 | 5 / 5 | 12 (0.89) | |
+| GRB7* | 6 | 5 / 5 | 12 (1.00) | |
+| STARD3 | 10 | 0 / 0 | - | never among the top-2000 variance genes |
+| FOXC1* | 12 | 5 / 5 | 7 (1.00) | all Basal transitions |
+| KRT5* | 12 | 5 / 5 | 0 | |
+| KRT14* | 10 | 5 / 5 | 0 | |
+| KRT17* | 12 | 5 / 5 | 4 (0.74) | Basal->LumB |
+| SOX10 | 10 | 5 / 0 | 0 | zero LR coefficient |
+| EN1 | 12 | 5 / 0 | 0 | zero LR coefficient |
+
+\* PAM50 gene (not available in set B).
+
+* **Every known gene is a strong DE gene** (|log2FC| up to 6.4). Wherever the
+  counterfactuals select one, the direction agrees with DE and biology:
+  * ERBB2 and GRB7 rise into HER2-E and fall out of it;
+  * FOXC1 rises into Basal and falls out of it.
+* **Most luminal and basal markers are DE but not used by the counterfactuals.** This is
+  explained by what a sparse counterfactual minimises, not by missing signal:
+  * Across the 156 set-A gene x direction cells (STARD3 excluded), LR selection
+    frequency correlates with the log2-unit weight rank (Spearman rho = -0.43).
+  * A typical LR counterfactual changes only 5-20 genes. Only genes near the top of that
+    ranking are used.
+  * ESR1 ranks 19th or lower in every direction. In LumB->HER2-E, GRB7 ranks 1st and ERBB2
+    4th.
+* **Set B.** GATA3, XBP1, SOX10 and EN1 remain available but are never selected by the LR.
+  The MLP consensus picks XBP1 in 5 directions, with share <= 0.12.
+
+![Known biology](results/figures/fig6_known_biology.png)
+
+### Enrichment
+
+* **Setup.**
+  * Libraries: Enrichr MSigDB_Hallmark_2020 and GO_Biological_Process_2025, downloaded once
+    with gseapy 1.3.2 and cached under `data/external/genesets/`.
+  * Test: over-representation (hypergeometric, `gseapy.enrich`) with the model gene universe
+    as background.
+  * Gene lists: up and down genes separately, per direction, for DE top-100, LR and MLP
+    consensus.
+  * Significance: BH < 0.05. Outputs: `enrichment.csv.gz` and
+    `enrichment_term_agreement.csv`.
+* **DE is dominated by estrogen response.** Estrogen Response Early/Late are significant in
+  18/16 of the DE lists; proliferation (E2F, G2-M, mitotic spindle) only for LumA vs LumB.
+* **Counterfactuals are dominated by proliferation.**
+  * LR lists: E2F Targets, G2-M Checkpoint or Mitotic Spindle in 15 lists; estrogen response
+    in only 3-4.
+  * Proliferation is up for LumA->LumB, LumA->HER2-E and LumA->Basal, and down for
+    LumB/HER2-E/Basal->LumA. The MLP consensus shows the same pattern.
+  * For HER2-E, GO BP adds ERBB signalling / peptidyl-tyrosine phosphorylation
+    (Basal->HER2-E up).
+* **Interpretation (hypothesis).** The classifiers separate subtypes most cheaply through the
+  proliferation axis, while the largest mean differences lie on the estrogen axis.
+* **Agreement of significant Hallmark terms** (mean Jaccard per list):
+  * LR A vs LR B: 0.55;
+  * LR vs MLP consensus: 0.31 (A) and 0.35 (B);
+  * LR vs DE: 0.14-0.16.
+
+  GO BP terms agree less (0.05-0.33), because the term sets are larger and more specific.
+
+![Hallmark enrichment](results/figures/fig7_enrichment_hallmark.png)
+
+### Robustness
+
+All in `cf_gene_list_robustness.csv` unless noted.
+
+* **LR seeds.** Gene lists of seeds 43/44 vs 42 have a median Jaccard of 0.98 (min 0.90). All
+  DE-comparison metrics are unchanged to two decimals (`de_vs_cf_comparison.csv`, variants
+  `lr_seed43` and `lr_seed44`).
+* **LR vs MLP consensus.** Median Jaccard 0.11 (A) and 0.12 (B). The two models use different
+  genes from the same programmes (shared Hallmark terms, 100 % direction agreement on shared
+  genes; Stage 4).
+* **Set A vs set B (LR).**
+  * Median Jaccard 0.55. Excluding the PAM50 genes of set A, it is 0.64 (range 0.39-0.74).
+  * 218 of the 690 set-B gene-direction entries (97 distinct genes) are new in set B.
+  * Half of the new entries correlate at |r| > 0.7 with a PAM50 gene in the same direction's
+    set-A list (median |r| 0.70; `set_b_transition_genes.csv`).
+* **Which genes take over in set B:**
+  * HER2 amplicon: PGAP3 for ERBB2 (r 0.86), shown in 67-82 % of HER2-E exits; GSDMB for
+    GRB7 (r 0.64);
+  * proliferation: AURKB for UBE2C, PLK1 for CDC20, MCM10/DEPDC1/KIF20A/PRR11 for CEP55,
+    KIF18B for BIRC5, TPX2 for MELK;
+  * basal keratins: KRT6B for KRT17 (r 0.81);
+  * FOXC1: RGMA and L3MBTL4 (r 0.70-0.79).
+
+  The PAM50 genes are replaced by co-expressed neighbours, not by new biology. This is why
+  set B keeps the same cost ordering (Stage 4) and the same enrichment.
+
 ## How to run
 
 ```bash
@@ -429,6 +644,7 @@ uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.models        # Stage 2, ~6 min on a laptop CPU
 .venv/Scripts/python -m src.counterfactuals  # Stage 3, ~4.7 h (resumable)
 .venv/Scripts/python -m src.transitions     # Stage 4, ~1 min (reads the Stage 3 cache)
+.venv/Scripts/python -m src.de_compare      # Stage 5, ~40 s (downloads 2 Enrichr libraries once)
 .venv/Scripts/python -m pytest -q
 ```
 

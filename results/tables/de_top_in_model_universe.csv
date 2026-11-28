@@ -1,0 +1,7 @@
+group_1,group_2,share_de_top_in_universe_A,share_de_top_in_universe_B,n_de_significant_all_genes,n_genes_tested
+LumA,LumB,0.82,0.69,9712,15190
+LumA,Her2,1.0,0.91,10037,15190
+LumA,Basal,1.0,0.92,12597,15190
+LumB,Her2,1.0,0.91,7969,15190
+LumB,Basal,1.0,0.88,11640,15190
+Her2,Basal,1.0,0.9,9160,15190

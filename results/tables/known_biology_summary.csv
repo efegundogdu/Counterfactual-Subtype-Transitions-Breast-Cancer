@@ -1,0 +1,15 @@
+group,gene,pam50,n_directions_de,max_abs_de_log2fc,A_n_folds_feature,A_n_folds_lr_nonzero,A_lr_coef_rank_median,A_lr_log2_weight_rank_best,A_lr_n_directions_selected,A_lr_max_freq,A_lr_direction_matches_de,A_mlp_consensus_n_directions_selected,A_mlp_consensus_max_freq,A_mlp_consensus_direction_matches_de,B_n_folds_feature,B_n_folds_lr_nonzero,B_lr_coef_rank_median,B_lr_log2_weight_rank_best,B_lr_n_directions_selected,B_lr_max_freq,B_lr_direction_matches_de,B_mlp_consensus_n_directions_selected,B_mlp_consensus_max_freq,B_mlp_consensus_direction_matches_de
+luminal,ESR1,True,12,6.444000565423854,5,5,19.0,19.0,3,0.02702702702702703,1.0,0,0.0,,0,0,,,0,0.0,,0,0.0,
+luminal,PGR,True,12,5.3634615774045304,5,5,40.0,61.0,0,0.0,,0,0.0,,0,0,,,0,0.0,,0,0.0,
+luminal,FOXA1,True,10,6.014520407635161,5,5,41.0,32.0,3,0.08817635270541083,1.0,0,0.0,,0,0,,,0,0.0,,0,0.0,
+luminal,GATA3,False,10,4.33827460697928,5,4,191.0,105.0,0,0.0,,1,0.005847953216374269,1.0,5,5,168.0,84.0,0,0.0,,0,0.0,
+luminal,XBP1,False,10,3.2397413797617807,5,5,160.0,63.0,0,0.0,,2,0.011695906432748537,1.0,5,5,127.0,49.0,0,0.0,,5,0.12048192771084337,1.0
+HER2 amplicon,ERBB2,True,10,3.770241367281753,5,5,7.0,3.0,12,0.891566265060241,0.75,7,0.5843373493975904,0.8571428571428571,0,0,,,0,0.0,,0,0.0,
+HER2 amplicon,GRB7,True,6,2.7436753045519806,5,5,3.0,1.0,12,1.0,0.75,8,0.5483870967741935,0.75,0,0,,,0,0.0,,0,0.0,
+HER2 amplicon,STARD3,False,10,2.426537169112718,0,0,,,0,0.0,,0,0.0,,0,0,,,0,0.0,,0,0.0,
+basal,FOXC1,True,12,4.428696675580833,5,5,1.0,3.0,7,1.0,1.0,2,0.1695906432748538,1.0,0,0,,,0,0.0,,0,0.0,
+basal,KRT5,True,12,4.9606714779030625,5,5,22.0,44.0,0,0.0,,0,0.0,,0,0,,,0,0.0,,0,0.0,
+basal,KRT14,True,10,3.700870455628898,5,5,118.0,95.0,0,0.0,,0,0.0,,0,0,,,0,0.0,,0,0.0,
+basal,KRT17,True,12,4.6837254211294805,5,5,4.0,14.0,4,0.7426900584795322,1.0,0,0.0,,0,0,,,0,0.0,,0,0.0,
+basal,SOX10,False,10,4.807669597990277,5,0,317.0,130.0,0,0.0,,0,0.0,,5,0,349.0,148.0,0,0.0,,0,0.0,
+basal,EN1,False,12,3.872463212005248,5,0,317.0,130.0,0,0.0,,0,0.0,,5,0,349.0,148.0,0,0.0,,0,0.0,
