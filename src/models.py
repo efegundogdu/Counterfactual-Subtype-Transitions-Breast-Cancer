@@ -256,12 +256,14 @@ def model_dir(model: str, fs: str, seed: int = C.SEED) -> Path:
 
 
 def run_crossfit(models=C.MODELS, feature_sets=tuple(C.FEATURE_SETS), seed: int = C.SEED,
-                 verbose: bool = True) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Fit every (model, feature set, fold); return out-of-fold probabilities and fold info.
+                 verbose: bool = True, lr_c: dict | None = None):
+    """Fit every (model, feature set, fold); return out-of-fold probabilities, fold info and
+    LR inner-CV scores.
 
     Fold assignment always uses the project seed (42) so every model explains the
     same partition; `seed` only changes model-internal randomness (used for the
-    stability analysis in Stage 3).
+    stability analysis in Stage 3). `lr_c` ({feature_set: C}) fixes the LR penalty
+    instead of re-selecting it, so re-seeded models differ only in their randomness.
     """
     torch.use_deterministic_algorithms(True)
     counts, samples = load_dataset()
@@ -273,11 +275,13 @@ def run_crossfit(models=C.MODELS, feature_sets=tuple(C.FEATURE_SETS), seed: int 
 
     oof_rows, info_rows, inner_rows = [], [], []
     for fs in feature_sets:
-        if "lr" in models:
-            lr_c, inner = select_global_lr_c(lc, y_all, folds, fs, seed)
-            inner_rows.append(inner.assign(seed=seed, C_global=lr_c))
+        if "lr" in models and lr_c is not None:
+            c_fs = lr_c[fs]
+        elif "lr" in models:
+            c_fs, inner = select_global_lr_c(lc, y_all, folds, fs, seed)
+            inner_rows.append(inner.assign(seed=seed, C_global=c_fs))
             if verbose:
-                print(f"[{fs}] global LR C = {lr_c}", flush=True)
+                print(f"[{fs}] global LR C = {c_fs}", flush=True)
         for k in range(C.N_FOLDS):
             tr = (folds != k).to_numpy()
             te = ~tr
@@ -290,10 +294,10 @@ def run_crossfit(models=C.MODELS, feature_sets=tuple(C.FEATURE_SETS), seed: int 
                 t0 = time.time()
                 extra = {}
                 if m == "lr":
-                    est = fit_lr(ztr, y_all[tr], seed, lr_c)
+                    est = fit_lr(ztr, y_all[tr], seed, c_fs)
                     joblib.dump(est, out / f"fold{k}.joblib")
                     proba = est.predict_proba(zte)
-                    extra = {"C": lr_c,
+                    extra = {"C": c_fs,
                              "n_nonzero_genes": int((np.abs(est.coef_).sum(0) > 0).sum())}
                 elif m == "mlp":
                     est, extra = fit_mlp(ztr, y_all[tr], seed)

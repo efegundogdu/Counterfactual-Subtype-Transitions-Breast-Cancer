@@ -87,3 +87,11 @@ MLP_PATIENCE = 30
 MLP_VAL_FRAC = 0.15
 RF_TREES = 500
 MODELS_DIR = PROCESSED / "models"   # fitted fold models (git-ignored, reproducible)
+
+# ---------------------------------------------------------------- Stage 3
+CF_MODELS = ("lr", "mlp")           # differentiable models explained
+CF_CHANGE_THR = 0.1                 # |change| > 0.1 log2 counts as a changed gene
+DICE_TOP_GENES = 200                # DiCE varies only the model's top-200 genes
+DICE_INIT_MAX_TRIES = 2000          # cap on DiCE genetic random-init rejection sampling
+STABILITY_SEEDS = (42, 43, 44)      # model re-training seeds for the stability analysis
+DICE_MLP_PER_SUBTYPE = 10           # DiCE on the MLP: fixed random subset (see README)

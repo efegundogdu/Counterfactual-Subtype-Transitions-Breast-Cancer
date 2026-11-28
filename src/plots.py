@@ -28,6 +28,125 @@ def _style():
                          "text.color": INK, "font.family": "DejaVu Sans"})
 
 
+CAT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+METHOD_ORDER = ["sparse", "dice", "nn"]
+METHOD_NAME = {"sparse": "Sparse gradient (main)", "dice": "DiCE (genetic, top-200 genes)",
+               "nn": "Nearest real tumour"}
+METHOD_COLOR = dict(zip(METHOD_ORDER, CAT))
+
+
+def _recessive(ax, grid_axis="y"):
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    ax.grid(axis=grid_axis, color="#e6e5e1", lw=0.6)
+    ax.set_axisbelow(True)
+
+
+def fig2_cf_methods(summ, stab, path=None):
+    """Counterfactual method comparison (seed 42): validity, sparsity, proximity,
+    realism (distance ratio, LOF) and stability (Jaccard)."""
+    import pandas as pd
+
+    _style()
+    s = summ[summ["seed"] == C.SEED]
+    groups = [(m, fs) for m in ("lr", "mlp") for fs in C.FEATURE_SETS]
+    glabel = [f"{MODEL_LABEL[m].replace('Elastic-net ', '')}\nset {fs}" for m, fs in groups]
+    fig, axes = plt.subplots(2, 3, figsize=(11, 6.4), constrained_layout=True)
+    width = 0.26
+    offs = {m: (i - 1) * width for i, m in enumerate(METHOD_ORDER)}
+
+    def box_panel(ax, col, title, ylabel, log=False, ref=None, methods=METHOD_ORDER):
+        for meth in methods:
+            data, pos = [], []
+            for gi, (m, fs) in enumerate(groups):
+                v = s[(s.method == meth) & (s.model == m) & (s.feature_set == fs) & s.valid][col]
+                v = v.replace([np.inf, -np.inf], np.nan).dropna()
+                if log:
+                    v = v[v > 0]
+                if len(v):
+                    data.append(v.to_numpy())
+                    pos.append(gi + offs[meth])
+            if data:
+                bp = ax.boxplot(data, positions=pos, widths=width * 0.8, patch_artist=True,
+                                showfliers=False, medianprops=dict(color=INK, lw=1.2),
+                                whiskerprops=dict(color=INK_MUTED, lw=0.8),
+                                capprops=dict(color=INK_MUTED, lw=0.8))
+                for b in bp["boxes"]:
+                    b.set(facecolor=METHOD_COLOR[meth], edgecolor="white", lw=1)
+        if ref is not None:
+            ax.axhline(ref, color=INK_MUTED, lw=0.8, ls="--")
+        if log:
+            ax.set_yscale("log")
+        ax.set_xticks(range(len(groups)), glabel)
+        ax.set_title(title, loc="left", fontsize=8.5)
+        ax.set_ylabel(ylabel)
+        _recessive(ax)
+
+    # 1 validity
+    ax = axes[0, 0]
+    for meth in METHOD_ORDER:
+        for gi, (m, fs) in enumerate(groups):
+            g = s[(s.method == meth) & (s.model == m) & (s.feature_set == fs)]
+            if len(g):
+                val = g["valid"].mean()
+                ax.bar(gi + offs[meth], val, width * 0.9, color=METHOD_COLOR[meth],
+                       edgecolor="white", lw=1)
+                ax.text(gi + offs[meth], val + 0.015, f"{val:.0%}", ha="center", fontsize=6,
+                        color=INK)
+    ax.set_ylim(0, 1.12)
+    n_dm = s[(s.method == "dice") & (s.model == "mlp")]["patient"].nunique()
+    ax.text(0.99, -0.2, f"DiCE on MLP: fixed subset of {n_dm} tumours", transform=ax.transAxes,
+            ha="right", fontsize=6, color=INK_MUTED)
+    ax.set_xticks(range(len(groups)), glabel)
+    ax.set_title("Validity (p_target >= 0.5)", loc="left", fontsize=8.5)
+    ax.set_ylabel("Share of (tumour, target) pairs")
+    _recessive(ax)
+
+    box_panel(axes[0, 1], "n_changed", "Sparsity: genes changed by > 0.1 log2",
+              "Genes changed (log scale)", log=True)
+    box_panel(axes[0, 2], "l1", "Proximity: L1 distance to original", "L1, log2 units (log scale)",
+              log=True)
+    s = s.assign(dist_ratio=s["dist_nearest_target"] / s["dist_nearest_target_orig"])
+    box_panel(axes[1, 0], "dist_ratio", "Realism: distance to nearest real target tumour",
+              "Relative to original tumour (1 = no closer)", ref=1.0,
+              methods=("sparse", "dice"))
+    axes[1, 0].text(0.99, 0.02, "Nearest real tumour = 0 by construction (not shown)",
+                    transform=axes[1, 0].transAxes, ha="right", fontsize=6, color=INK_MUTED)
+    box_panel(axes[1, 1], "lof_target", "Realism: Local Outlier Factor in target subtype",
+              "LOF (about 1 = inlier)", ref=1.0)
+
+    # 6 stability
+    ax = axes[1, 2]
+    st = stab.copy()
+    lab = {("seed", "lr"): "Seeds\nLR", ("seed", "mlp"): "Seeds\nMLP",
+           ("model", "lr vs mlp"): "LR vs MLP", ("method", "lr"): "Sparse vs\nDiCE (LR)",
+           ("method", "mlp"): "Sparse vs\nDiCE (MLP)"}
+    st["label"] = [lab.get((c, m), f"{c} {m}") for c, m in zip(st["comparison"], st["model"])]
+    st = st[~((st["comparison"] == "model") & (st["method"] == "dice"))]
+    agg = st.groupby(["label", "feature_set"], sort=False)["jaccard_mean"].mean().reset_index()
+    order = list(dict.fromkeys(agg["label"]))
+    fs_color = {"A": CAT[0], "B": CAT[6]}
+    for i, fs in enumerate(C.FEATURE_SETS):
+        a = agg[agg.feature_set == fs].set_index("label").reindex(order)
+        x = np.arange(len(order)) + (i - 0.5) * 0.38
+        ax.bar(x, a["jaccard_mean"], 0.36, color=fs_color[fs], edgecolor="white", lw=1,
+               label=f"set {fs}")
+    ax.set_xticks(range(len(order)), order, fontsize=6.5)
+    ax.set_ylim(0, 1)
+    ax.set_title("Stability: Jaccard of changed-gene sets", loc="left", fontsize=8.5)
+    ax.set_ylabel("Mean Jaccard per (tumour, target)")
+    ax.legend(frameon=False, fontsize=7, loc="upper right")
+    _recessive(ax)
+
+    handles = [plt.Rectangle((0, 0), 1, 1, color=METHOD_COLOR[m]) for m in METHOD_ORDER]
+    fig.legend(handles, [METHOD_NAME[m] for m in METHOD_ORDER], loc="outside upper center",
+               ncol=3, frameon=False, fontsize=8)
+    path = path or C.FIGURES / "fig2_cf_method_comparison.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
 def fig1_confusion(cms: dict, path=None):
     """Row-normalised confusion matrices (recall per true subtype) with counts.
 

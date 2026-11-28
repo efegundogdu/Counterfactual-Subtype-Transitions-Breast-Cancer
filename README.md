@@ -134,6 +134,104 @@ many co-expressed genes. Basal-like is almost perfectly separated (F1 0.98-0.99)
 errors are LumA <-> LumB (8-16 % of each), the known continuum between the two luminal
 subtypes.
 
+## Counterfactuals (Stage 3)
+
+Every tumour gets a query for each subtype other than its own PAM50 label (945 x 3 = 2835
+queries per model and feature set). Each query is answered by the fold model that did
+**not** see that tumour (cross-fitting from Stage 2). Only the differentiable models
+(LR, MLP) are explained. All changes are in log2(CPM+1) units, over the fold's 2000
+selected genes.
+
+**Main method: sparse gradient counterfactual.** The loss is a Wachter-style objective,
+`max(0, log 0.55 - log p_target) + lambda * ||delta||_1`, minimised by proximal gradient
+(ISTA). The proximal step soft-thresholds delta and then clips it to box bounds.
+
+* **Bounds.** Each gene must stay inside the training fold's 1st-99th percentile.
+  If a tumour is already outside that range, the bound is widened to its own value, so
+  that delta = 0 is always feasible.
+* **Choosing lambda.** lambda is chosen per query by geometric bisection over 10 rounds
+  and is the largest value whose solution reaches p_target >= 0.5. The 0.55 margin keeps
+  the solutions just over the 0.5 line.
+* **Optimiser settings.** Step 0.05 with 2000 steps. With 300 steps the L1 norm had not
+  converged on a benchmark fold.
+
+Results are written to `results/tables/counterfactuals_<model>_<set>.parquet`, with
+columns tumor, source, target, gene, change, x_orig, x_cf, fold. Only genes with a
+non-zero change are kept.
+
+**Comparison methods.**
+
+* **DiCE** (dice-ml 0.12, genetic). Varying 2000 genes is not practical, so DiCE varies
+  only each fold model's **top-200 genes**, ranked by mean |d log p / d x| on training
+  tumours. The other genes stay at the query's values. DiCE gets the same bounds as the
+  main method.
+  * In dice-ml 0.12 the genetic random initialisation can loop forever: its rejection
+    sampling never stops when no random draw reaches the target class, which happens with
+    the MLP. A runtime patch (`_patch_dice_random_init`) caps it at 2000 tries.
+  * For the MLP, DiCE takes ~8 s per query and rarely succeeds. It was therefore run on a
+    fixed random subset of 10 tumours per subtype (40 tumours, 120 queries; rng seed 42).
+* **Nearest real tumour.** The training tumour closest in L1 distance whose PAM50 label is
+  the target **and** that the fold model also predicts as the target.
+
+**Metrics.**
+
+* **Validity:** p_target >= 0.5.
+* **Sparsity:** number of genes with |change| > 0.1.
+* **Proximity:** L1 distance between the counterfactual and the original tumour.
+* **Realism:**
+  * L1 distance to the nearest real training tumour of the target subtype, also shown as
+    a ratio to the original tumour's distance;
+  * Local Outlier Factor (k = 20, novelty mode) against the target subtype's training
+    tumours, in a 30-PC space of the standardised training data.
+* **Stability:** Jaccard index of the changed-gene sets, compared across model seeds
+  (42/43/44, with LR and MLP retrained), across models (LR vs MLP) and across methods.
+
+Some tumours are already predicted as a query's target subtype (the misclassified ones,
+60-96 queries depending on the model). Their counterfactual is the zero change and they
+count as valid.
+
+| method | model | set | validity | genes changed (median) | L1 (median) | LOF (median) | Jaccard across seeds |
+|---|---|---|---|---|---|---|---|
+| sparse | LR | A | 1.000 | 11 | 39.3 | 1.29 | 0.98 |
+| sparse | LR | B | 1.000 | 11 | 38.4 | 1.28 | 0.98 |
+| sparse | MLP | A | 1.000 | 98 | 300.7 | 1.18 | 0.16 |
+| sparse | MLP | B | 1.000 | 93 | 281.2 | 1.18 | 0.15 |
+| DiCE (top-200) | LR | A | 0.823 | 183 | 283.4 | 1.17 | - |
+| DiCE (top-200) | LR | B | 0.813 | 182 | 274.4 | 1.17 | - |
+| DiCE (top-200), 40 tumours | MLP | A | 0.117 | 183 | 241.5 | 1.06 | - |
+| DiCE (top-200), 40 tumours | MLP | B | 0.142 | 183 | 228.3 | 1.05 | - |
+| nearest real | LR | A | 0.990 | 1858 | 2700 | 1.03 | - |
+| nearest real | LR | B | 0.992 | 1856 | 2674 | 1.03 | - |
+
+Median LOF of the original tumours against the target subtype is about 1.31. Full tables:
+`cf_method_metrics.csv` and `cf_stability.csv`. Figure:
+`results/figures/fig2_cf_method_comparison.png`.
+
+**Reading the results.**
+
+* **Sparse LR.** It is valid for every query and needs a median of only ~11 genes. Its
+  gene sets are nearly identical across seeds (Jaccard 0.98), so it is the basis for
+  Stages 4-5.
+  * Sparse counterfactuals do not move tumours closer to real target tumours (distance
+    ratio ~1.00). This is expected: they stop just past the decision boundary
+    (p_target ~ 0.50), so they describe a minimal boundary crossing, not a typical member
+    of the target subtype.
+* **Sparse MLP.** It is also always valid, but it changes ~10x more genes. Its gene sets
+  are **unstable** across retraining seeds (Jaccard ~0.15). It agrees with the LR sets
+  only at Jaccard ~0.04-0.05. MLP-based gene lists should therefore not be read on their
+  own.
+* **DiCE.** On the LR, 18-19 % of its solutions are argmax-valid but stay below
+  p_target 0.5 (median 0.43). On the MLP it rarely finds a solution. Its random-search
+  solutions change almost all 200 allowed genes.
+* **Nearest real tumour.** It is the most realistic (LOF ~1.03) but changes ~1850 genes.
+  Its ~1 % invalid cases are neighbours that the model predicts as the target only by
+  plurality (p_target < 0.5).
+
+Runtime on a laptop CPU was about 4.7 h, including retraining the seed-43/44 models.
+DiCE on the LR took ~1.2 s per query, about 2x the benchmark estimate. The run checkpoints
+each (method, model, set, seed, fold) job to `data/processed/cf_cache/` and resumes from
+there.
+
 ## How to run
 
 ```bash
@@ -141,6 +239,7 @@ uv venv --python 3.11 .venv
 uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.data          # Stage 1 (Windows path; use .venv/bin/python on Linux/macOS)
 .venv/Scripts/python -m src.models        # Stage 2, ~6 min on a laptop CPU
+.venv/Scripts/python -m src.counterfactuals  # Stage 3, ~4.7 h (resumable)
 .venv/Scripts/python -m pytest -q
 ```
 
