@@ -131,8 +131,10 @@ MLP the same weights are used in the cross-entropy loss).
 * *Elastic-net multinomial LR* (scikit-learn, saga, l1_ratio 0.5), with **one C shared by
   all five folds** of a feature set. A counterfactual can only move genes with a non-zero
   coefficient, so if each fold chose its own C the sparsity and stability metrics of
-  Stage 3 would mostly reflect which fold a tumor fell into. Per-fold choices had given
-  C = 0.03-1.0 and 177-1215 non-zero genes.
+  Stage 3 would mostly reflect which fold a tumor fell into. Letting each fold pick its own
+  C (best mean inner-CV macro-F1, no one-SE rule) gives C = 0.1-1.0 with 316-1,177
+  non-zero genes in set A, and C = 0.3-3.0 with 574-1,859 non-zero genes in set B
+  (`results/tables/lr_per_fold_c_selection.csv`, `src/lr_per_fold_c.py`).
 
   How C is chosen: each outer fold runs an inner stratified 3-fold CV (macro-F1, grid
   0.01-10) on its own training tumors. The 5 x 3 = 15 scores per C are pooled, and the
@@ -1069,6 +1071,7 @@ uv venv --python 3.11 .venv
 uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.data          # Stage 1 (Windows path; use .venv/bin/python on Linux/macOS)
 .venv/Scripts/python -m src.models        # Stage 2, ~6 min on a laptop CPU
+.venv/Scripts/python -m src.lr_per_fold_c  # Stage 2 supplement: per-fold C without one-SE (~7 min)
 .venv/Scripts/python -m src.counterfactuals  # Stage 3, ~4.7 h (resumable)
 .venv/Scripts/python -m src.transitions     # Stage 4, ~1 min (reads the Stage 3 cache)
 .venv/Scripts/python -m src.de_compare      # Stage 5, ~40 s (downloads 2 Enrichr libraries once)
