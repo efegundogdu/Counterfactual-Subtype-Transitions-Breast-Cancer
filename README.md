@@ -217,9 +217,9 @@ Median LOF of the original tumours against the target subtype is about 1.31. Ful
     (p_target ~ 0.50), so they describe a minimal boundary crossing, not a typical member
     of the target subtype.
 * **Sparse MLP.** It is also always valid, but it changes ~10x more genes. Its gene sets
-  are **unstable** across retraining seeds (Jaccard ~0.15). It agrees with the LR sets
-  only at Jaccard ~0.04-0.05. MLP-based gene lists should therefore not be read on their
-  own.
+  differ strongly between retraining seeds (Jaccard ~0.15) and agree with the LR sets
+  only at Jaccard ~0.04-0.05. We treat this as a result in itself (see "MLP seed
+  instability is a finding" in Stage 4), not as noise to be averaged away.
 * **DiCE.** On the LR, 18-19 % of its solutions are argmax-valid but stay below
   p_target 0.5 (median 0.43). On the MLP it rarely finds a solution. Its random-search
   solutions change almost all 200 allowed genes.
@@ -232,6 +232,194 @@ DiCE on the LR took ~1.2 s per query, about 2x the benchmark estimate. The run c
 each (method, model, set, seed, fold) job to `data/processed/cf_cache/` and resumes from
 there.
 
+## Transition map (Stage 4)
+
+**Design decisions.**
+
+* The main analysis uses the sparse counterfactuals of the elastic-net **LR**
+  (feature sets A and B, seed 42).
+* The MLP is used only as a robustness check, through **consensus genes**. For each query
+  that is usable in all three model seeds, a gene counts as consensus if it changed in at
+  least 60 % of the seeds (>= 2 of 3). Its consensus change is the median over those seeds.
+* Some queries already have their target predicted by the out-of-fold model
+  (`orig_pred == target`; zero or near-zero change). These are **excluded** from the
+  transition map and the cost matrix. There are 72 such queries for LR-A and 81 for LR-B,
+  one per misclassified tumour. Those tumours are reported separately as
+  **model-borderline tumours**.
+* For the queries that remain, the "source" subtype is always the PAM50 label.
+
+**Stage 3 metrics with and without already-target queries.** Full table:
+`cf_method_metrics_both.csv`.
+
+| method | model | set | queries (all / excl.) | validity (all / excl.) | genes changed, median (all / excl.) | L1, median (all / excl.) |
+|---|---|---|---|---|---|---|
+| sparse | LR | A | 2835 / 2763 | 1.000 / 1.000 | 11 / 11 | 39.3 / 40.0 |
+| sparse | LR | B | 2835 / 2754 | 1.000 / 1.000 | 11 / 12 | 38.4 / 39.2 |
+| sparse | MLP | A | 2835 / 2734 | 1.000 / 1.000 | 98 / 101 | 300.7 / 308.7 |
+| sparse | MLP | B | 2835 / 2732 | 1.000 / 1.000 | 93 / 95 | 281.2 / 289.5 |
+| DiCE (top-200) | LR | A | 2835 / 2763 | 0.823 / 0.818 | 183 / 183 | 283.4 / 286.1 |
+| DiCE (top-200) | LR | B | 2835 / 2754 | 0.813 / 0.809 | 182 / 183 | 274.4 / 277.8 |
+| DiCE (top-200) | MLP<sup>a</sup> | A | 120 / 115 | 0.117 / 0.078 | 183 / 183 | 241.5 / 251.3 |
+| DiCE (top-200) | MLP<sup>a</sup> | B | 120 / 115 | 0.142 / 0.104 | 183 / 183.5 | 228.3 / 235.7 |
+| nearest real | LR | A | 2835 / 2763 | 0.990 / 0.990 | 1858 / 1858 | 2700 / 2708 |
+| nearest real | LR | B | 2835 / 2754 | 0.992 / 0.992 | 1856 / 1857 | 2674 / 2688 |
+
+<sup>a</sup> DiCE on the MLP was run only on a fixed random subset of 10 tumours per
+subtype (40 tumours, 120 queries). The same footnote is carried in the `footnote` column
+of Table 1 (`results/tables/summary.csv`, draft; finalised in Stage 7).
+
+Excluding the already-target queries changes almost nothing for the sparse LR. For the
+MLP, the median gene count rises by 2-3.
+
+**Transition genes.** `results/tables/transition_genes.csv` has one row per (set, source,
+target, gene), with these columns:
+
+* selection frequency: the share of the pair's tumours whose counterfactual changes the
+  gene by more than 0.1 log2;
+* direction and the share of increases;
+* median and mean change among the tumours that change the gene;
+* a PAM50 flag.
+
+Fig 4 (`fig4_top_transition_genes_A.png`, `_B.png`) shows the top 15 genes per pair.
+
+* **Set A.** The top genes recover known biology. GRB7 and ERBB2 rise for every move
+  into HER2-E. For every move into Basal, FOXC1 rises and GPR160 falls; the reverse holds
+  for moves out of Basal. Proliferation genes (BIRC5, NUF2, ASPM, KIF14, TPX2) rise for
+  LumA -> LumB and fall for LumB -> LumA.
+* **Set B.** Without the PAM50 genes, the model uses substitutes from the same programmes:
+  * MIEN1 and PGAP3 (the ERBB2 amplicon) for HER2-E;
+  * TPX2, KIF14, ASPM and AURKB (proliferation) for the luminal pair;
+  * CPA4, FBN3, ROPN1 and SIDT1 for Basal.
+* **Sparsity masks some known markers.** The elastic net keeps one representative of each
+  correlated module, so classical markers such as ESR1, PGR, GATA3 and KRT5 are rare or
+  absent. In set A, ESR1 appears in only 3 pairs. This is a property of sparse
+  explanations; Stage 5 compares it with differential expression.
+
+**Transition-cost matrix** (`transition_cost_matrix.csv`; Fig 3). Values are the median L1
+in log2 units, with the median number of genes changed in brackets, LR, set A:
+
+| source \ target | LumA | LumB | HER2-E | Basal |
+|---|---|---|---|---|
+| LumA | - | 21 (7) | 41 (12) | 53 (14) |
+| LumB | 12 (5) | - | 29 (8) | 50 (13) |
+| HER2-E | 39 (11) | 28 (8) | - | 37 (9) |
+| Basal | 77 (20) | 66 (20) | 38 (11) | - |
+
+* **Cheapest moves.** The luminal pair is the cheapest (LumB -> LumA 12, LumA -> LumB 21).
+* **Basal.** Basal is the most isolated subtype. Its cheapest exit is to HER2-E (38);
+  leaving Basal for a luminal subtype costs 66-77, about 1.3-1.5x more than the reverse
+  direction (50-53).
+* **HER2-E.** HER2-E sits in the middle, at 28-39 to every subtype.
+* **Robustness.**
+  * Set B gives the same ordering, with Basal -> luminal moves slightly dearer (74-87).
+  * Restricting to correctly classified tumours changes the medians by at most 1.3.
+  * The MLP's costs are ~10x higher in absolute terms but keep the same ordering (Basal ->
+    LumA most expensive, LumB -> LumA cheapest).
+
+**Robustness: MLP consensus genes** (`transition_genes_mlp_consensus.csv`,
+`lr_vs_mlp_consensus_overlap.csv`, `mlp_consensus_summary.csv`).
+
+* **Consensus sets.** A consensus set has a median of 55 genes in set A and 53 in set B
+  (LR: 11-12), and only 0.07 % of queries end up with an empty consensus.
+* **Agreement with the LR on direction.** Whenever a gene is among the top 50 of both
+  models for a pair, its direction agrees in **100 %** of cases.
+* **Agreement with the LR on gene identity.** This part is partial:
+  * top-50 Jaccard 0.13 in set A (range 0.03-0.27) and 0.16 in set B;
+  * across pairs, 32 % (A) and 38 % (B) of the MLP's top-15 consensus genes are selected
+    by the LR at least once;
+  * per-query Jaccard is ~0.06.
+* **Where they agree most.** Agreement is highest for the luminal pair (top-15 Jaccard
+  0.30-0.36; 60-80 % of the MLP's top-15 genes are also used by the LR). It is lowest
+  for moves into Basal or HER2-E (set A top-15 Jaccard 0-0.07; set B 0-0.20).
+
+**MLP seed instability is a finding** (`seed_stability_pair_level.csv`). The LR
+reproduces itself across seeds, but the MLP does not:
+
+* LR: per-tumour Jaccard 0.98 and pair-level top-50 Jaccard 0.97.
+* MLP: per-tumour Jaccard 0.15-0.16. Aggregating over tumours helps only partly: the
+  pair-level top-50 Jaccard is 0.27-0.28 (range 0.12-0.59).
+
+We checked whether the seeds simply swap co-expressed genes for one another. For 400
+sampled queries per set, each gene used by only one seed was compared with the genes used
+only by the other seed. Its highest correlation with them was only slightly above that
+with random genes:
+
+* median max |r| 0.43 vs 0.42 in set A, and 0.41 vs 0.40 in set B;
+* Wilcoxon p < 0.001, but a negligible effect size.
+
+So a different MLP seed does not reach the same boundary through correlated proxies. It
+learns a different, dense decision surface that can be crossed through many unrelated
+small changes.
+
+The practical conclusion is that a counterfactual explanation is a property of the
+fitted model, not of the tumour alone. Only a sparse, well-regularised model gives
+per-tumour explanations that reproduce, and agreement with the MLP should be read at the
+level of direction and pathway, not of exact genes.
+
+**Borderline tumours.**
+
+* **Model-borderline tumours** (`borderline_tumours.csv`, `borderline_shift_counts.csv`)
+  are those that the out-of-fold LR already places in another subtype: 72 in set A and 81
+  in set B. Shifts in set A:
+
+  | from | to | count |
+  |---|---|---|
+  | LumA | LumB | 37 |
+  | LumB | LumA | 12 |
+  | LumA | HER2-E | 7 |
+  | LumB | HER2-E | 6 |
+  | Basal | HER2-E | 5 |
+  | HER2-E | LumB | 4 |
+  | HER2-E | LumA | 1 |
+
+* **Low-cost borderline tumours.** Among correctly classified tumours, the per-tumour cost
+  is the cheapest exit, i.e. the minimum L1 over the tumour's targets
+  (`patient_transition_cost.csv`; `figS1_patient_transition_cost.png`). The lowest 10 % of
+  this cost (L1 <= 4.4 in set A) define the low-cost borderline group: 88 tumours in set A
+  (41 LumA, 35 LumB, 12 HER2-E, 0 Basal).
+* **Within-subtype version.** Because the overall cut-off contains no Basal tumours, a
+  second version takes the lowest 10 % within each subtype.
+
+**Clinical comparison** (`borderline_clinical_comparison.csv`, `borderline_subtype_composition.csv`).
+
+* **Data.** Clinical data are the GDC clinical cart of the previous project
+  (`clinical.tsv`, `follow_up.tsv`, copied to `data/raw/clinical/`), described in
+  `src/clinical.py`:
+  * age at index;
+  * AJCC pathologic stage, grouped as I-IV;
+  * ER and PR by IHC;
+  * HER2 by FISH, otherwise IHC.
+* **Tests.** Each borderline group is compared with all other correctly classified
+  tumours, unadjusted (Mann-Whitney U, chi-square, Fisher) and adjusted for PAM50 subtype
+  (OLS for age, Cochran-Mantel-Haenszel for binary variables). BH correction is applied
+  within each table.
+* **Low-cost group.** It is more often ER+ or HR+ than the rest (set A: ER+ 93 % vs 74 %,
+  unadjusted BH p < 0.001). Most of this reflects its luminal composition:
+  * after subtype adjustment the difference is not significant in set A (BH p >= 0.20);
+  * in set B it is borderline (BH p = 0.04);
+  * with the within-subtype definition it disappears (set A: ER+ 76 % vs 76 %).
+
+  Age and stage do not differ.
+* **Model-borderline group.** It is more often clinically HER2-positive (set A: 32 % vs
+  18 %; subtype-adjusted CMH p = 0.003, BH p = 0.04). This fits LumA, LumB and Basal
+  tumours drifting toward HER2-E. However, the effect is weaker and not significant in set
+  B (28 % vs 18 %, BH p = 0.47), so it is a hypothesis, not a result.
+
+**Survival** (overall survival, `borderline_survival.csv`).
+
+* **Events.** There are 152 deaths in total. The low-cost groups have 13-15 deaths, so the
+  analysis was run for them. The model-borderline group has only 7-9 deaths, below the
+  pre-set minimum of 10, so no survival test was run for it.
+* **Results.** No association survives adjustment. The log-rank p-values are 0.08 and
+  0.46 (set A, overall and within-subtype definitions) and 0.10 and 0.04 (set B). Cox
+  models adjusted for age, stage III/IV and subtype give HRs of 1.18-1.69, all with 95 %
+  CIs including 1 (p >= 0.09).
+* **Power.** With ~15 events, the analysis has power only for large effects.
+* **Implementation.** The log-rank and Cox (Breslow ties) code is our own, because
+  lifelines requires pandas < 3. It was checked against lifelines 0.30 on this cohort:
+  the log-rank statistic is identical, and the Cox coefficients agree to 3 decimals
+  (lifelines uses Efron ties).
+
 ## How to run
 
 ```bash
@@ -240,6 +428,7 @@ uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.data          # Stage 1 (Windows path; use .venv/bin/python on Linux/macOS)
 .venv/Scripts/python -m src.models        # Stage 2, ~6 min on a laptop CPU
 .venv/Scripts/python -m src.counterfactuals  # Stage 3, ~4.7 h (resumable)
+.venv/Scripts/python -m src.transitions     # Stage 4, ~1 min (reads the Stage 3 cache)
 .venv/Scripts/python -m pytest -q
 ```
 

@@ -1,0 +1,13 @@
+group,definition,LumA,LumB,Her2,Basal,feature_set
+low_cost,overall,41,35,12,0,A
+model_borderline,overall,44,18,5,5,A
+other,overall,414,144,61,166,A
+low_cost,within,46,18,8,17,A
+model_borderline,within,44,18,5,5,A
+other,within,409,161,65,149,A
+low_cost,overall,46,33,8,0,B
+model_borderline,overall,44,23,9,5,B
+other,overall,409,141,61,166,B
+low_cost,within,46,18,7,17,B
+model_borderline,within,44,23,9,5,B
+other,within,409,156,62,149,B

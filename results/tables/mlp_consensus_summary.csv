@@ -1,0 +1,3 @@
+feature_set,n_common_queries,consensus_rule,consensus_genes_per_query_median,share_queries_empty_consensus,lr_genes_per_query_median,per_query_jaccard_lr_vs_consensus_mean,n_queries,median_max_abs_r_differing_genes,median_max_abs_r_random_genes,share_queries_obs_gt_random,wilcoxon_p
+A,2696,>= 2 of 3 seeds,55.0,0.000741839762611276,11.0,0.056915816066296074,399,0.42845632867572814,0.41546185783436607,0.556390977443609,0.00035001136169256095
+B,2687,>= 2 of 3 seeds,53.0,0.000744324525493115,12.0,0.06302353640720353,400,0.40692268692897654,0.40418110466308155,0.5675,0.0006473900514255089

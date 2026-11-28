@@ -95,3 +95,12 @@ DICE_TOP_GENES = 200                # DiCE varies only the model's top-200 genes
 DICE_INIT_MAX_TRIES = 2000          # cap on DiCE genetic random-init rejection sampling
 STABILITY_SEEDS = (42, 43, 44)      # model re-training seeds for the stability analysis
 DICE_MLP_PER_SUBTYPE = 10           # DiCE on the MLP: fixed random subset (see README)
+
+# ---------------------------------------------------------------- Stage 4
+CLINICAL_DIR = DATA / "raw" / "clinical"   # copies of the old project's GDC clinical files
+CLINICAL_FILES = ("clinical.tsv", "follow_up.tsv")
+MAIN_CF_MODEL = "lr"                # transition map / cost matrix (Stage 3 decision)
+MLP_CONSENSUS_FRAC = 0.6            # MLP consensus gene: changed in >= 60 % of model seeds
+BORDERLINE_FRAC = 0.10              # "borderline" = lowest-cost 10 % of tumours
+TOP_GENES_PER_PAIR = 15             # Fig 4
+MIN_SURVIVAL_EVENTS = 10            # survival analysis only if each group has >= this many deaths

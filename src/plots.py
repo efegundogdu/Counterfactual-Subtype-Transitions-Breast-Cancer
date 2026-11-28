@@ -188,3 +188,167 @@ def fig1_confusion(cms: dict, path=None):
     fig.savefig(path, dpi=DPI)
     plt.close(fig)
     return path
+
+
+# ---------------------------------------------------------------- Stage 4
+
+DIV_UP, DIV_DOWN = "#eb6834", "#2a78d6"     # diverging pair: increased / decreased
+
+
+def _cost_heatmap(ax, cm, title, vmax):
+    labels = [SUBTYPE_LABEL[s] for s in C.SUBTYPES]
+    k = len(C.SUBTYPES)
+    M = np.full((k, k), np.nan)
+    G = np.full((k, k), np.nan)
+    for _, r in cm.iterrows():
+        i, j = C.SUBTYPES.index(r["source"]), C.SUBTYPES.index(r["target"])
+        M[i, j], G[i, j] = r["l1_median"], r["n_changed_median"]
+    im = ax.imshow(np.ma.masked_invalid(M), cmap=SEQ_BLUE, vmin=0, vmax=vmax)
+    for i in range(k):
+        for j in range(k):
+            if i == j:
+                ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, color="#f1f0ec"))
+                ax.text(j, i, "-", ha="center", va="center", color=INK_MUTED)
+                continue
+            dark = M[i, j] > 0.55 * vmax
+            ax.text(j, i, f"{M[i, j]:.0f}\n{G[i, j]:.0f} genes", ha="center", va="center",
+                    fontsize=6.5, color="white" if dark else INK)
+    ax.set_xticks(range(k), labels)
+    ax.set_yticks(range(k), labels)
+    ax.tick_params(length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.set_xlabel("Target subtype")
+    ax.set_ylabel("Source subtype (PAM50)")
+    ax.set_title(title, loc="left", fontsize=8.5)
+    return im
+
+
+def _cost_network(ax, cm, title):
+    from matplotlib.patches import FancyArrowPatch
+    pos = {"LumA": (0.0, 1.0), "LumB": (1.0, 1.0), "Her2": (1.0, 0.0), "Basal": (0.0, 0.0)}
+    lo, hi = cm["l1_median"].min(), cm["l1_median"].max()
+    rad = 0.18
+    for _, r in cm.iterrows():
+        (x0, y0), (x1, y1) = pos[r["source"]], pos[r["target"]]
+        w = 0.6 + 5.0 * (hi - r["l1_median"]) / (hi - lo)      # cheaper = thicker
+        ax.add_patch(FancyArrowPatch((x0, y0), (x1, y1), connectionstyle=f"arc3,rad={rad}",
+                                     arrowstyle="-|>", mutation_scale=9, lw=w,
+                                     color="#3987e5", alpha=0.85, shrinkA=19, shrinkB=19))
+        # arc3 control point: midpoint + rad * (dy, -dx); the curve passes half-way there
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        lx, ly = mx + 0.5 * rad * (y1 - y0), my - 0.5 * rad * (x1 - x0)
+        ax.text(lx, ly, f"{r['l1_median']:.0f}", ha="center", va="center", fontsize=6.5,
+                color=INK, bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none"))
+    for s, (x, y) in pos.items():
+        ax.add_patch(plt.Circle((x, y), 0.13, color="white", ec=INK_MUTED, lw=1, zorder=3))
+        ax.text(x, y, SUBTYPE_LABEL[s], ha="center", va="center", fontsize=8, zorder=4)
+    ax.set_xlim(-0.35, 1.35)
+    ax.set_ylim(-0.35, 1.35)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title(title, loc="left", fontsize=8.5)
+
+
+def fig3_transition_cost(cost, path=None):
+    """Transition-cost heatmaps (LR, sets A and B; median L1 and median genes changed) and a
+    directed network of set A (edge width ~ cheapness, label = median L1)."""
+    _style()
+    c = cost[(cost["model"] == C.MAIN_CF_MODEL) & (cost["subset"] == "all_usable")]
+    vmax = c["l1_median"].max()
+    fig, axes = plt.subplots(1, 3, figsize=(11.5, 3.9), constrained_layout=True,
+                             gridspec_kw={"width_ratios": [1, 1, 1.05]})
+    im = None
+    for ax, fs in zip(axes[:2], C.FEATURE_SETS):
+        im = _cost_heatmap(ax, c[c["feature_set"] == fs],
+                           f"Elastic-net LR | {FS_LABEL[fs]}\n"
+                           "median L1 (log2 units), median genes changed", vmax)
+    cb = fig.colorbar(im, ax=axes[:2], shrink=0.8, label="Median L1 to reach target")
+    cb.outline.set_visible(False)
+    _cost_network(axes[2], c[c["feature_set"] == "A"],
+                  "Directed transition costs, set A\n(thicker = cheaper; label = median L1)")
+    path = path or C.FIGURES / "fig3_transition_cost.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
+def fig4_top_genes(tg, fs, k=None, path=None):
+    """Most frequently changed genes per transition (top k): bar = share of tumours whose
+    counterfactual changes the gene; colour = direction; label = median change."""
+    _style()
+    k = k or C.TOP_GENES_PER_PAIR
+    n = len(C.SUBTYPES)
+    fig, axes = plt.subplots(n, n, figsize=(12, 12.5), constrained_layout=True)
+    for i, s in enumerate(C.SUBTYPES):
+        for j, t in enumerate(C.SUBTYPES):
+            ax = axes[i, j]
+            if s == t:
+                ax.axis("off")
+                ax.text(0.5, 0.5, SUBTYPE_LABEL[s], ha="center", va="center", fontsize=13,
+                        color=INK_MUTED, transform=ax.transAxes)
+                continue
+            g = tg[(tg["source"] == s) & (tg["target"] == t)].nsmallest(k, "rank")[::-1]
+            y = np.arange(len(g))
+            ax.barh(y, g["freq"], height=0.72,
+                    color=[DIV_UP if d == "up" else DIV_DOWN for d in g["direction"]],
+                    edgecolor="white", lw=0.8)
+            for yy, f, mc in zip(y, g["freq"], g["median_change"]):
+                ax.text(f + 0.02, yy, f"{mc:+.1f}", va="center", fontsize=5.5, color=INK_MUTED)
+            lab = [f"{gn}*" if p else gn for gn, p in zip(g["gene"], g["pam50"])]
+            ax.set_yticks(y, lab, fontsize=6)
+            ax.set_xlim(0, 1.22)
+            ax.set_xticks([0, 0.5, 1])
+            ax.tick_params(axis="y", length=0)
+            n_q = int(g["n_queries"].iloc[0]) if len(g) else 0
+            ax.set_title(f"{SUBTYPE_LABEL[s]} -> {SUBTYPE_LABEL[t]}  (n={n_q})", loc="left",
+                         fontsize=8)
+            _recessive(ax, grid_axis="x")
+            if i == n - 1 or (i == n - 2 and j == n - 1):
+                ax.set_xlabel("Share of tumours changing the gene")
+    handles = [plt.Rectangle((0, 0), 1, 1, color=DIV_UP),
+               plt.Rectangle((0, 0), 1, 1, color=DIV_DOWN)]
+    fig.legend(handles, ["Increased in counterfactual", "Decreased in counterfactual"],
+               loc="outside upper center", ncol=2, frameon=False, fontsize=8)
+    axes[n - 1, n - 1].text(
+        0.5, 0.22, f"Elastic-net LR\n{FS_LABEL[fs]}\n\nRows: source subtype\n"
+        "Columns: target subtype\nNumber = median change (log2)\namong tumours changing "
+        "the gene\n* = PAM50 gene", ha="center", va="top", fontsize=7, color=INK_MUTED,
+        transform=axes[n - 1, n - 1].transAxes)
+    path = path or C.FIGURES / f"fig4_top_transition_genes_{fs}.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
+def figs_patient_cost(pc, path=None):
+    """Supplementary: per-tumour transition cost (cheapest exit, LR) by PAM50 subtype,
+    with the overall lowest-10 % cut-off."""
+    _style()
+    fig, axes = plt.subplots(1, len(C.FEATURE_SETS), figsize=(9, 3.4), sharey=True,
+                             constrained_layout=True)
+    rng = np.random.default_rng(C.SEED)
+    for ax, fs in zip(axes, C.FEATURE_SETS):
+        d = pc[pc["feature_set"] == fs]
+        ok = d[~d["model_borderline"]]
+        cut = ok["cost_l1"].quantile(C.BORDERLINE_FRAC)
+        for i, s in enumerate(C.SUBTYPES):
+            v = ok[ok["source"] == s]["cost_l1"].to_numpy()
+            x = i + rng.uniform(-0.28, 0.28, len(v))
+            ax.scatter(x, v, s=5, color=np.where(v <= cut, CAT[1], "#86b6ef"), lw=0)
+            ax.hlines(np.median(v), i - 0.33, i + 0.33, color=INK, lw=1.2)
+        ax.axhline(cut, color=INK_MUTED, ls="--", lw=0.8)
+        ax.text(3.45, cut, f" lowest 10 %\n (L1 <= {cut:.1f})", va="center", fontsize=6,
+                color=INK_MUTED)
+        ax.set_xticks(range(len(C.SUBTYPES)), [SUBTYPE_LABEL[s] for s in C.SUBTYPES])
+        ax.set_yscale("log")
+        ax.set_title(f"Elastic-net LR | {FS_LABEL[fs]}", loc="left", fontsize=8.5)
+        _recessive(ax)
+    axes[0].set_ylabel("Cheapest transition cost, L1 (log scale)")
+    fig.supxlabel("Correctly classified tumours only (model-borderline tumours are reported "
+                  "separately). Orange = lowest 10 % (low-cost borderline).",
+                  fontsize=6.5, color=INK_MUTED)
+    path = path or C.FIGURES / "figS1_patient_transition_cost.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
