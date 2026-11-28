@@ -13,7 +13,60 @@ expression.
 > *classifier's* decision changes, not how a tumor would biologically change. No causal
 > claims are made.
 
-*Status: Stages 1-2 (data, labels, classifiers) complete. Later sections are filled in stage by stage.*
+*Status: complete (Stages 1-7). The walk-through with Turkish explanations is
+`notebooks/analysis.ipynb`.*
+
+## Main findings
+
+Everything below is a hypothesis about how classifiers separate the subtypes, not a claim
+about tumour biology.
+
+1. **Classifiers.** In TCGA-BRCA (945 tumours) an elastic-net LR reaches macro-F1 0.91. It
+   still reaches 0.90 without the PAM50 genes. In METABRIC (1,608 tumours) it reaches 0.85.
+   Table 1 has all models: [`results/tables/summary.csv`](results/tables/summary.csv).
+2. **Sparse counterfactuals.** They move every LR decision with a median of 11 genes.
+   * DiCE changes about 180 genes and finds a valid counterfactual for 82 % of queries.
+   * The nearest real tumour differs in about 1,860 genes.
+   * MLP counterfactuals change about 100 genes and are unstable across seeds (Jaccard
+     0.15, against 0.98 for the LR), so a 3-seed consensus is used.
+3. **Counterfactual genes are not the DE genes.**
+   * The LR lists overlap the Wilcoxon top-100 only weakly (Jaccard 0.08 in TCGA, 0.05 in
+     METABRIC).
+   * But 88-90 % of the counterfactual genes are DE, and 91-97 % move in the DE direction.
+   * DE emphasises the ER/luminal and basal programmes. The classifiers move tumours mainly
+     through proliferation (19 % of LR genes in both cohorts, 7-9x enriched) and, in TCGA,
+     the HER2 amplicon.
+   * This also holds at the level of co-expression modules, so it is not an artefact of
+     picking different members of one module.
+4. **Robust cost orderings.** These hold under balanced-training LR (the main analysis),
+   original-training LR and a model-free distance, in both TCGA and METABRIC:
+   * LumA <-> LumB is the cheapest transition.
+   * Basal is the most distant subtype.
+   * HER2-E lies between the luminal subtypes and Basal: it is Basal's cheapest exit, and
+     closer to Basal than either luminal subtype is.
+5. **Not robust.** Directional asymmetries depend on the subtype mix of the training data.
+   * Leaving Basal for LumA costs 1.45x the reverse move with the original TCGA LR. It costs
+     0.73x after balancing in TCGA and 1.36x after balancing in METABRIC.
+   * Without a model the ratio is 1.12-1.21.
+   * Also not robust: which luminal subtype is further from Basal, and HER2-E's nearest
+     subtype.
+
+## Limitations
+
+* **No causal claims.** A counterfactual is the cheapest change that flips a classifier.
+  It does not show that a tumour could or would change in that way.
+* **Circular labels.** The PAM50 labels are themselves computed from expression data that
+  overlap the features. Set B (PAM50 genes removed) reduces this circularity but does not
+  remove it.
+* **Model dependence.** Costs depend on the model and its training mix. Only orderings that
+  hold under every measure in both cohorts are reported as robust findings.
+* **Platforms.** TCGA (RNA-seq) and METABRIC (microarray) differ in platform, so raw costs
+  are not compared. Only orderings, ratios and gene/module overlaps are.
+* **Not modelled.** Tumour purity and stromal/immune content are not modelled. Some
+  modules (stroma, immune) may reflect sample composition.
+* **Small groups.** Normal-like and claudin-low tumours are excluded. HER2-E is the smallest
+  and hardest class, and the clinical and survival comparisons rest on small groups.
+* **Limited DiCE baseline.** DiCE on the MLP was run only on a 40-tumour subset.
 
 ## Data
 
@@ -266,7 +319,8 @@ there.
 
 <sup>a</sup> DiCE on the MLP was run only on a fixed random subset of 10 tumours per
 subtype (40 tumours, 120 queries). The same footnote is carried in the `footnote` column
-of Table 1 (`results/tables/summary.csv`, draft; finalised in Stage 7).
+of the Stage 4 method table (`results/tables/cf_method_table.csv`). The final Table 1 is
+`results/tables/summary.csv` (Stage 7, `src/summary.py`).
 
 Excluding the already-target queries changes almost nothing for the sparse LR. For the
 MLP, the median gene count rises by 2-3.
@@ -1023,6 +1077,7 @@ uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.asymmetry       # Stage 5b summary, ~15 s
 .venv/Scripts/python -m src.robust          # Stage 6: robust orderings, TCGA + METABRIC (~1 min)
 .venv/Scripts/python -m src.replication     # Stage 6: TCGA vs METABRIC tables (~10 s)
+.venv/Scripts/python -m src.summary         # Stage 7: Table 1 -> results/tables/summary.csv (~10 s)
 .venv/Scripts/python -m pytest -q
 ```
 
@@ -1038,6 +1093,30 @@ export CST_DATASET=metabric
 .venv/Scripts/python -m src.asymmetry --fit    # balanced/stratified LR (~3 h)
 .venv/Scripts/python -m src.metabric analyze   # transition genes, DE, modules, asymmetry (~10 min)
 ```
+
+### Table 1 and the notebook (Stage 7)
+
+* **Table 1** is `results/tables/summary.csv` (written by `src/summary.py`). It has one row
+  per dataset x model x feature set:
+  * out-of-fold classification metrics: accuracy, macro-F1, balanced accuracy and F1 per
+    subtype;
+  * a sparse-counterfactual summary: seed 42, already-target queries excluded;
+  * agreement with Wilcoxon DE: medians over the 12 directions.
+* **Balanced-training LR.** Its row gives the median over its 5 training subsamples. Each
+  subsample's held-out predictions are scored separately.
+* **L1 units.** TCGA costs are in log2 CPM and METABRIC costs in log2 intensity, so they
+  are not comparable across datasets.
+* **The notebook.** `notebooks/analysis.ipynb` walks through all results with Turkish
+  explanations.
+  * With `RERUN_HEAVY = False` (default) it only reads `results/` and runs in seconds.
+  * With `RERUN_HEAVY = True` it reruns the whole pipeline: about 14 h on a laptop CPU,
+    cached and resumable.
+
+  To execute it:
+
+  ```bash
+  .venv/Scripts/python -m jupyter nbconvert --to notebook --execute --inplace notebooks/analysis.ipynb
+  ```
 
 ## References
 

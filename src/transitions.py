@@ -447,7 +447,7 @@ def main() -> None:
     met_both = method_metrics_both(summ_all)
     met_both.to_csv(T / "cf_method_metrics_both.csv", index=False)
     t1 = table1(met_both)
-    t1.to_csv(T / "summary.csv", index=False)
+    t1.to_csv(T / "cf_method_table.csv", index=False)   # Table 1 is src.summary
 
     # main LR transition map and cost matrix
     tgs, costs, pcs, lr_runs = [], [], {}, {}
