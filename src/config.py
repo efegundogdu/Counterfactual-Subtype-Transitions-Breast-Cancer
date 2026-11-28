@@ -118,3 +118,10 @@ GENESET_DIR = DATA / "external" / "genesets"   # Enrichr libraries, downloaded o
 ENRICH_MIN_GENES = 5                # skip enrichment for gene lists shorter than this
 ENRICH_ALPHA = 0.05                 # BH-adjusted p for a significant term
 GROUP_TEST_PERMUTATIONS = 5000      # within-stratum permutations, CF-only gene x patient group
+
+# ---------------------------------------------------------------- Stage 5b
+ASYM_BALANCED_SEEDS = (42, 43, 44, 45, 46)   # balanced-training subsamples (and NN pool subsamples)
+ASYM_N_BOOT = 2000                           # bootstrap resamples for directional cost differences
+MODULE_CUT_GRID = tuple(round(0.30 + 0.05 * i, 2) for i in range(11))   # 1-|rho| cut heights 0.30..0.80
+MODULE_NULL_REPS = 200                       # random gene lists for the module-Jaccard baseline
+MODULE_MIN_SIZE = 5                          # "core" modules for the module-level comparison

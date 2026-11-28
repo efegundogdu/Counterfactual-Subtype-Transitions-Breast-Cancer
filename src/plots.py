@@ -508,3 +508,86 @@ def fig7_enrichment(enr, library="MSigDB_Hallmark_2020", path=None):
     fig.savefig(path, dpi=DPI)
     plt.close(fig)
     return path
+
+
+# ---------------------------------------------------------------- Stage 5b
+
+def fig_modules(cmp_, path=None):
+    """Agreement per transition direction at gene level (Jaccard) and module level (Jaccard
+    over core modules >= 5 genes; cosine of the lists' gene counts per core module), for LR vs
+    DE, MLP consensus vs DE and LR vs MLP consensus. Dashed lines = the same module-level
+    metrics for random gene lists of equal sizes (median over directions)."""
+    _style()
+    pairs, labels = _pair_labels()
+    comps = [("lr", "DE", "LR vs DE"), ("mlp_consensus", "DE", "MLP consensus vs DE"),
+             ("lr", "mlp_consensus", "LR vs MLP consensus")]
+    metrics = [("gene_jaccard", "Gene Jaccard", CAT[0], "o", None),
+               ("core_module_jaccard", "Module Jaccard", CAT[1], "s",
+                "core_module_jaccard_random_lists"),
+               ("core_composition_cosine", "Module-composition cosine", CAT[2], "D",
+                "core_composition_cosine_random")]
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7.8), constrained_layout=True, sharey=True,
+                             sharex=True)
+    y = np.arange(len(pairs))[::-1]
+    for r, fs in enumerate(C.FEATURE_SETS):
+        for c, (a, b, title) in enumerate(comps):
+            ax = axes[r, c]
+            d = cmp_[(cmp_.feature_set == fs) & (cmp_.a == a) & (cmp_.b == b)]
+            d = d.set_index(["source", "target"]).reindex(pairs)
+            for i, (col, lab, color, mk, null) in enumerate(metrics):
+                ax.scatter(d[col], y + (1 - i) * 0.2, s=22, color=color, marker=mk,
+                           edgecolor="white", linewidth=0.7, label=lab, zorder=3)
+                if null:
+                    ax.axvline(d[null].median(), color=color, lw=1, ls="--", zorder=2,
+                               label=f"{lab}, random lists")
+            ax.set_title(f"{title} | {FS_LABEL[fs]}", loc="left", fontsize=8)
+            ax.set_xlim(0, 1.02)
+            _recessive(ax, grid_axis="x")
+            ax.tick_params(axis="y", length=0)
+        axes[r, 0].set_yticks(y, labels)
+    h, lab = axes[0, 0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="outside upper center", ncol=5, frameon=False, fontsize=7)
+    path = path or C.FIGURES / "fig8_module_level_agreement.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
+def fig_asymmetry(boot, path=None):
+    """Directional cost ratio median(B->A) / median(A->B) with bootstrap 95 % CIs for every
+    unordered pair, for the main LR, the balanced-training LR and model-free nearest-neighbour
+    distances (full and size-matched target pools). Ratio > 1: the second-named direction
+    (towards the first-named subtype) is more expensive."""
+    _style()
+    measures = ["LR (main, class-weighted)", "LR, balanced training (median of 5 subsamples)",
+                "LR, size-matched stratified training (median of 5 subsamples)",
+                "Nearest real tumour, full pool", "Nearest real tumour, size-matched pool"]
+    colors = dict(zip(measures, CAT[:5]))
+    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.8), constrained_layout=True, sharey=True)
+    for ax, fs in zip(axes, C.FEATURE_SETS):
+        d = boot[boot.feature_set == fs]
+        pairs = list(dict.fromkeys(zip(d["a"], d["b"])))
+        y = np.arange(len(pairs))[::-1]
+        for i, m in enumerate(measures):
+            dm = d[d.measure == m].set_index(["a", "b"]).reindex(pairs)
+            if dm["ratio_b_to_a_over_a_to_b"].isna().all():
+                continue
+            yy = y + (2 - i) * 0.15
+            ax.errorbar(dm["ratio_b_to_a_over_a_to_b"], yy,
+                        xerr=[dm["ratio_b_to_a_over_a_to_b"] - dm["ratio_lo95"],
+                              dm["ratio_hi95"] - dm["ratio_b_to_a_over_a_to_b"]],
+                        fmt="o", ms=4.5, color=colors[m], elinewidth=1.4, capsize=0,
+                        label=m, mec="white", mew=0.6)
+        ax.axvline(1, color=INK_MUTED, lw=0.9)
+        ax.set_yticks(y, [f"{SUBTYPE_LABEL[b]} -> {SUBTYPE_LABEL[a]}  vs  "
+                          f"{SUBTYPE_LABEL[a]} -> {SUBTYPE_LABEL[b]}" for a, b in pairs])
+        ax.set_title(FS_LABEL[fs], loc="left", fontsize=8.5)
+        ax.set_xlabel("Cost ratio (median L1), with bootstrap 95 % CI")
+        _recessive(ax, grid_axis="x")
+        ax.tick_params(axis="y", length=0)
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="outside upper center", ncol=2, frameon=False)
+    path = path or C.FIGURES / "fig9_asymmetry_robustness.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path

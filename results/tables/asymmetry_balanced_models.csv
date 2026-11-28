@@ -1,0 +1,16 @@
+rep_seed,n_train,n_nonzero_genes_mean,validity,n_already_target,feature_set,training
+42,248,217.4,1.0,115,A,balanced
+43,248,216.4,1.0,121,A,balanced
+44,248,217.0,1.0,112,A,balanced
+45,248,225.0,1.0,103,A,balanced
+46,248,223.6,1.0,122,A,balanced
+42,248,213.0,1.0,94,A,"stratified, same size"
+43,248,203.8,1.0,111,A,"stratified, same size"
+44,248,210.0,1.0,110,A,"stratified, same size"
+45,248,207.8,1.0,116,A,"stratified, same size"
+46,248,211.8,1.0,93,A,"stratified, same size"
+42,248,230.0,1.0,113,B,balanced
+43,248,234.6,1.0,135,B,balanced
+44,248,233.4,1.0,121,B,balanced
+45,248,239.8,1.0,104,B,balanced
+46,248,234.2,1.0,128,B,balanced

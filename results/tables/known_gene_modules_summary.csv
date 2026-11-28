@@ -1,0 +1,15 @@
+group,gene,module,module_size,module_hub,n_directions_de,A_lr_directions_gene_selected,A_lr_directions_module_used,A_lr_top_representatives,A_lr_rep_direction_consistent,B_lr_directions_gene_selected,B_lr_directions_module_used,B_lr_top_representatives,B_lr_rep_direction_consistent,A_mlp_consensus_directions_gene_selected,A_mlp_consensus_directions_module_used,A_mlp_consensus_top_representatives,A_mlp_consensus_rep_direction_consistent
+luminal,ESR1,M2,134.0,THSD4,12,3,12,"BCL2 (5), IGF1R (5), CCDC170 (2)",0.6666666666666666,0,12,"IGF1R (4), CCDC170 (3), PRLR (2)",0.75,0,5,"SLC4A7 (1), RSPH1 (1), ELP2 (1)",1.0
+luminal,PGR,M2,134.0,THSD4,12,0,12,"BCL2 (5), IGF1R (5), CCDC170 (2)",0.8333333333333334,0,12,"IGF1R (4), CCDC170 (3), PRLR (2)",0.75,0,5,"SLC4A7 (1), RSPH1 (1), ELP2 (1)",1.0
+luminal,FOXA1,M2,134.0,THSD4,10,3,10,"IGF1R (5), BCL2 (3), CCDC170 (2)",0.8,0,10,"IGF1R (4), PRLR (2), CCDC170 (2)",0.8,0,5,"SLC4A7 (1), RSPH1 (1), ELP2 (1)",1.0
+luminal,GATA3,M2,134.0,THSD4,10,0,10,"IGF1R (5), BCL2 (3), CCDC170 (2)",0.8,0,10,"IGF1R (4), PRLR (2), CCDC170 (2)",0.8,0,5,"SLC4A7 (1), RSPH1 (1), ELP2 (1)",1.0
+luminal,XBP1,M2,134.0,THSD4,10,0,10,"IGF1R (5), BCL2 (3), CCDC170 (2)",0.8,0,10,"IGF1R (4), PRLR (2), CCDC170 (2)",0.8,0,5,"SLC4A7 (1), RSPH1 (1), ELP2 (1)",1.0
+HER2 amplicon,ERBB2,M40,5.0,PGAP3,10,10,10,GRB7 (10),0.8,0,10,"MIEN1 (9), PGAP3 (1)",0.8,1,5,"PGAP3 (3), GRB7 (2)",1.0
+HER2 amplicon,GRB7,M40,5.0,PGAP3,6,6,6,ERBB2 (6),1.0,0,6,"MIEN1 (5), PGAP3 (1)",1.0,3,5,"PGAP3 (4), MIEN1 (1)",1.0
+HER2 amplicon,STARD3,not a feature in any fold,,,10,0,0,,,0,0,,,0,0,,
+basal,FOXC1,M4,116.0,SFRP1,12,7,8,"CHODL (5), KRT17 (3)",1.0,0,10,"STAC2 (4), ROPN1 (3), CHODL (2)",0.9,0,10,"L3MBTL4 (3), ANXA8 (2), DEFB1 (1)",1.0
+basal,KRT5,M4,116.0,SFRP1,12,0,8,"FOXC1 (6), KRT17 (2)",1.0,0,10,"STAC2 (4), ROPN1 (3), CHODL (2)",0.9,0,10,"L3MBTL4 (3), ANXA8 (2), DEFB1 (1)",1.0
+basal,KRT14,M4,116.0,SFRP1,10,0,7,"FOXC1 (6), KRT17 (1)",1.0,0,8,"ROPN1 (3), STAC2 (2), CHODL (2)",0.875,0,8,"L3MBTL4 (3), ANXA8 (2), NDRG2 (1)",1.0
+basal,KRT17,M4,116.0,SFRP1,12,4,8,"FOXC1 (6), MID1 (1), STAC2 (1)",1.0,0,10,"STAC2 (4), ROPN1 (3), CHODL (2)",0.9,0,10,"L3MBTL4 (3), ANXA8 (2), DEFB1 (1)",1.0
+basal,SOX10,M4,116.0,SFRP1,10,0,7,"FOXC1 (6), KRT17 (1)",1.0,0,8,"ROPN1 (3), STAC2 (2), CHODL (2)",0.875,0,8,"L3MBTL4 (3), ANXA8 (2), NDRG2 (1)",1.0
+basal,EN1,M21,9.0,TMEM158,12,0,0,,,0,0,,,0,4,"C5orf46 (3), TMEM158 (1)",1.0

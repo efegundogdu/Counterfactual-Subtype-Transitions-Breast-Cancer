@@ -309,6 +309,9 @@ in log2 units, with the median number of genes changed in brackets, LR, set A:
 * **Basal.** Basal is the most isolated subtype. Its cheapest exit is to HER2-E (38);
   leaving Basal for a luminal subtype costs 66-77, about 1.3-1.5x more than the reverse
   direction (50-53).
+  *Stage 5b: this 1.3-1.5x asymmetry is largely an effect of the LumA-dominated training
+  mix. It reverses after balanced retraining, and model-free distances show only ~1.1x;
+  see "Is the Basal -> luminal cost asymmetry real?".*
 * **HER2-E.** HER2-E sits in the middle, at 28-39 to every subtype.
 * **Robustness.**
   * Set B gives the same ordering, with Basal -> luminal moves slightly dearer (74-87).
@@ -635,6 +638,173 @@ All in `cf_gene_list_robustness.csv` unless noted.
   The PAM50 genes are replaced by co-expressed neighbours, not by new biology. This is why
   set B keeps the same cost ordering (Stage 4) and the same enrichment.
 
+## Modules and the cost asymmetry (Stage 5b)
+
+Code:
+
+* `src/modules.py` (~2.5 min);
+* `src/asymmetry.py`: `--fit` once (~1.7 h, cached and resumable), then a summary run
+  (~15 s).
+
+### Co-expression modules
+
+* **Gene space.** The modules use the same genes the models use: the per-fold top-2000
+  variance genes (union 2,126 in set A, 2,124 in set B).
+* **Data.** Training tumours of each fold only; no subtype labels are used.
+* **Clustering.**
+  * In each fold: Spearman correlation, distance 1 - |rho|, average-linkage hierarchical
+    clustering.
+  * Cut height: chosen per fold by the mean silhouette over 1 - |rho| = 0.30-0.80 (step 0.05).
+    The fold optima were 0.60 in every set-A fold and 0.55-0.60 in set B. The median, 0.60,
+    is used: inside a module the average |rho| is at least 0.4.
+* **Consensus.** Two genes share a consensus module if they are together in a majority of
+  the folds that have both. The fold-to-consensus adjusted Rand index is 0.85 (A) and
+  0.83 (B).
+* **Direction.** Each gene gets a sign relative to its module hub, so anti-correlated
+  members of a module are compared on one axis.
+* **Separation is weak.** The silhouette is low (0.09): gene-gene correlation in a tumour
+  cohort is a continuum. It is used only to choose the cut height.
+* **Outputs:** `coexpression_modules_{A,B}.csv`, `module_summary.csv`,
+  `module_silhouette.csv`, `module_contents.csv`.
+
+Result (set A): 919 modules. Of these, 671 are singletons and 41 are "core" modules with
+at least 5 genes; core modules hold 949 genes. The large modules are clearly biological:
+
+| Module | Genes | Content |
+|---|---|---|
+| M1 | 144 | stroma / ECM (COL3A1 hub) |
+| M2 | 134 | luminal / ER: ESR1, PGR, FOXA1, GATA3, XBP1, BCL2, NAT1, AR |
+| M3 | 117 | immune (CD2 hub) |
+| M4 | 116 | basal: KRT5, KRT14, KRT17, FOXC1, SFRP1, EGFR, CDH3, SOX10 |
+| M5 | 60 | adipose |
+| M6 | 47 | proliferation: MKI67, TOP2A, BIRC5, UBE2C, TPX2, AURKB, ... |
+| M7 | 27 | interferon |
+| M13 | 14 | luminal secretory: TFF1, AGR2, SPDEF, MLPH |
+| M40 | 5 | HER2 amplicon: ERBB2, GRB7, MIEN1, PGAP3, PNMT |
+
+### Gene-level vs module-level agreement
+
+`module_level_comparison.csv`, `module_usage.csv`. Values are medians over the 12
+directions:
+
+* **Gene Jaccard:** the Stage 5 lists.
+* **Module Jaccard:** the sets of core modules the lists touch.
+* **Composition cosine:** cosine similarity of the lists' gene counts per core module.
+* **Random baseline:** the same statistics for random gene lists of equal sizes.
+
+| Set | Comparison | Gene Jaccard | Module Jaccard (random) | Composition cosine (random) | Module direction agreement |
+|---|---|---|---|---|---|
+| A | LR vs DE | 0.08 | 0.23 (0.36) | 0.61 (0.75) | 1.00 |
+| A | MLP consensus vs DE | 0.01 | 0.31 (0.41) | 0.57 (0.82) | 1.00 |
+| A | LR vs MLP consensus | 0.11 | 0.38 (0.37) | 0.80 (0.75) | 1.00 |
+| B | LR vs DE | 0.07 | 0.22 (0.37) | 0.61 (0.74) | 1.00 |
+| B | MLP consensus vs DE | 0.01 | 0.27 (0.42) | 0.61 (0.82) | 1.00 |
+| B | LR vs MLP consensus | 0.12 | 0.32 (0.37) | 0.86 (0.75) | 1.00 |
+
+* **Agreement rises at module level, but against DE it stays below chance.**
+  * Module-level Jaccard is higher than gene-level Jaccard, as expected.
+  * Counterfactual and DE lists agree less than random lists of the same size. This is
+    because both are concentrated, but in different modules. Random lists spread over the
+    large modules and overlap by default.
+  * Where a counterfactual list and DE share a module, they agree on its direction (100 %).
+* **Which modules each list uses** (share of list genes per module, set A; enrichment over
+  the module's share of the universe in brackets):
+  * **DE top-100:** luminal M2 25 % (3.9x), basal M4 18 % (3.2x), luminal-secretory M13 5 %.
+  * **LR:** proliferation M6 19 % (8.7x), luminal M2 9 %, basal M4 9 %, HER2 amplicon
+    M40 6 % (25x).
+  * **MLP consensus:** proliferation M6 11 % (4.9x). Only 36 % of its genes lie in any core
+    module, against 45 % of the universe. The MLP spreads its changes over weakly
+    co-expressed genes.
+* **The two models agree at programme level.** LR and MLP consensus share few genes (gene
+  Jaccard 0.11-0.12) but have similar module compositions (cosine 0.80-0.86, above the
+  random 0.75).
+
+So the Stage 5 conclusion holds at module level: the classifiers and DE emphasise different
+programmes (proliferation/HER2 amplicon vs ER/basal). The difference is not a gene-level
+artefact of choosing different members of the same module.
+
+![Module-level agreement](results/figures/fig8_module_level_agreement.png)
+
+### Known genes that the counterfactuals do not select: their module representative
+
+Sources: `known_gene_modules.csv` (per gene and direction) and
+`known_gene_modules_summary.csv`. The representative is the most frequently changed module
+member in each direction; rho is the fold-averaged Spearman correlation with the known gene.
+
+| Known gene | Module | LR A: gene itself selected / module used (directions) | LR A representative (rho) | LR B representative (rho) |
+|---|---|---|---|---|
+| ESR1, PGR, FOXA1, GATA3, XBP1 | M2 luminal | ESR1 3/12, FOXA1 3/10, others 0 / module 10-12 | IGF1R (0.50-0.63), BCL2 (0.57-0.62), CCDC170 (0.62-0.81) | IGF1R, CCDC170, PRLR (0.43-0.46) |
+| KRT5, KRT14 | M4 basal | 0 / 7-8 | FOXC1 (0.64 / 0.54), KRT17 (0.86-0.89) | ROPN1 (0.66-0.69), STAC2, CHODL |
+| SOX10 | M4 basal | 0 / 7 | FOXC1 | ROPN1, STAC2 |
+| ERBB2, GRB7 | M40 HER2 amplicon | 10 / 10, 6 / 6 | the other gene (0.67) | MIEN1 (0.53), PGAP3 (0.75) |
+| EN1 | M21 (9 genes) | 0 / 0 | - | - |
+| STARD3 | not a model feature | - | - | - |
+
+* **The modules are used even where the marker genes are not.**
+  * The LR uses the luminal module in every direction in which ESR1 is DE, through IGF1R,
+    BCL2 or CCDC170.
+  * It uses the basal module in 7-8 directions, mainly through FOXC1.
+* **Direction.**
+  * The representative's change, mapped onto the marker through the sign of rho, points the
+    DE way in 80-100 % of directions (luminal module in set A: 67-83 %).
+  * The exceptions are the directions with small DE differences, such as LumA <-> LumB for
+    ESR1 (log2FC 0.24).
+* **MLP consensus.** It uses the luminal module in only 5 directions, through
+    single-direction genes. It uses the basal module in 10 directions (L3MBTL4, ANXA8).
+
+### Is the Basal -> luminal cost asymmetry real?
+
+Stage 4 found leaving Basal for a luminal subtype 1.3-1.5x more expensive than the reverse
+move. Three checks were run (`asymmetry_bootstrap.csv`, `asymmetry_cost_matrices.csv`,
+`asymmetry_balanced_models.csv`, `asymmetry_nn_distances_{A,B}.csv.gz`).
+
+1. **Model-free distance.** For each held-out tumour: the L1 distance (log2 CPM, the fold's
+   2000 genes) to the nearest training tumour of the target subtype. This was computed with
+   the full pool and with the pool subsampled to the smallest training subtype (5
+   subsamples), so pool size cannot drive it.
+2. **Balanced retraining.** In every fold the training set was subsampled to 62 tumours per
+   subtype (248 in total; 5 seeds). Gene selection, scaling, bounds and the LR (same
+   C = 0.1) were refitted, and the sparse counterfactuals regenerated for the same held-out
+   tumours.
+   * **Size control (set A).** The same training size of 248, but with the original subtype
+     proportions. This separates "fewer tumours" from "balanced subtypes".
+3. **Bootstrap CIs.** 95 % CIs for the ratio and difference of the two directional medians,
+   with tumours resampled within subtype (2,000 resamples).
+
+Ratio = median L1 of the move out of Basal / median L1 of the reverse move (95 % CI); set A
+unless stated:
+
+| Measure | Basal -> LumA vs LumA -> Basal | Basal -> LumB vs LumB -> Basal |
+|---|---|---|
+| LR, main (756 training tumours, class-weighted) | 1.45 (1.35-1.57) | 1.34 (1.23-1.42) |
+| LR, 248 tumours, original proportions | 1.32 (1.21-1.40) | 1.18 (1.11-1.27) |
+| LR, 248 tumours, balanced subtypes | **0.73 (0.68-0.79)** | 1.05 (0.99-1.12) |
+| LR, balanced subtypes, set B | 0.77 (0.72-0.83) | 0.96 (0.90-1.03) |
+| Nearest real tumour, full pool | 1.12 (1.11-1.15) | 1.04 (1.01-1.07) |
+| Nearest real tumour, size-matched pool | 1.12 (1.10-1.15) | 1.03 (1.00-1.05) |
+
+* **The large LR asymmetry is a property of the trained classifier, driven by the subtype
+  mix of the training data.**
+  * Shrinking the training set to 248 tumours with the original mix keeps it (1.32).
+  * Balancing the subtypes at the same size removes or reverses it (Basal -> LumA becomes
+    cheaper, 0.73).
+  * The main LR already uses class weights, so the loss is balanced. The sample composition
+    still shapes the fitted boundary, the variance-based gene selection and the p01/p99
+    bounds.
+  * The same applies to the luminal pair: LumB -> LumA is cheaper than LumA -> LumB in the
+    main LR (0.58), but much less so after balancing (0.82, set B 0.93).
+* **A small asymmetry exists without any model.** Basal tumours are on average 1.12x further
+  from their nearest LumA tumour than LumA tumours are from their nearest Basal tumour. This
+  holds with a size-matched pool, so it is not caused by the larger LumA pool. For LumB vs
+  Basal the model-free asymmetry is negligible (1.03).
+* **Revised conclusion.**
+  * Basal is the most distant subtype from the luminal ones; this holds in every measure.
+  * Leaving Basal is somewhat harder than entering it in the data geometry (~1.1x for LumA).
+  * The 1.3-1.5x figure of the main LR is mostly a consequence of training on the natural,
+    LumA-dominated mix. It should not be read as a biological property.
+
+![Asymmetry robustness](results/figures/fig9_asymmetry_robustness.png)
+
 ## How to run
 
 ```bash
@@ -645,6 +815,9 @@ uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.counterfactuals  # Stage 3, ~4.7 h (resumable)
 .venv/Scripts/python -m src.transitions     # Stage 4, ~1 min (reads the Stage 3 cache)
 .venv/Scripts/python -m src.de_compare      # Stage 5, ~40 s (downloads 2 Enrichr libraries once)
+.venv/Scripts/python -m src.modules         # Stage 5b, ~2.5 min
+.venv/Scripts/python -m src.asymmetry --fit # Stage 5b, ~1.7 h once (balanced/stratified LR + CFs)
+.venv/Scripts/python -m src.asymmetry       # Stage 5b summary, ~15 s
 .venv/Scripts/python -m pytest -q
 ```
 
