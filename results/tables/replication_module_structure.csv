@@ -1,0 +1,3 @@
+feature_set,n_shared_genes,ari_shared_genes,ari_genes_in_a_core_module,luminal_module_jaccard (ESR1),basal_module_jaccard (KRT5),HER2 amplicon_module_jaccard (ERBB2),proliferation_module_jaccard (TOP2A)
+A,1098,0.3864075213733227,0.36934822103431336,0.17346938775510204,0.31746031746031744,0.8,0.6551724137931034
+B,1085,0.4921625612625895,0.4756591007023938,,,,0.5

@@ -591,3 +591,100 @@ def fig_asymmetry(boot, path=None):
     fig.savefig(path, dpi=DPI)
     plt.close(fig)
     return path
+
+
+# ---------------------------------------------------------------- Stage 6
+
+VERDICT_COLOR = {"holds": "#1baf7a", "uncertain": "#eda100", "reversed": "#e34948"}
+DATASET_LABEL = {"tcga": "TCGA", "metabric": "METABRIC"}
+
+
+def fig_robust_orderings(res, fs="A", path=None):
+    """Ordinal claims x (dataset, measure): bootstrap support that the claim holds. Cell colour
+    = verdict (holds >= 0.95, reversed <= 0.05, else uncertain); text = support."""
+    from .robust import CLAIMS, MEASURE_ORDER
+
+    _style()
+    claims = [c for c, _ in CLAIMS]
+    d = res[res.feature_set == fs]
+    cols = [(ds, m) for ds in ("tcga", "metabric") for m in MEASURE_ORDER]
+    fig, ax = plt.subplots(figsize=(11, 6.2), constrained_layout=True)
+    for j, (ds, m) in enumerate(cols):
+        for i, cl in enumerate(claims):
+            x = d[(d.dataset == ds) & (d.measure == m) & (d.claim == cl)]
+            if not len(x):
+                continue
+            v, s = x["verdict"].iloc[0], x["bootstrap_support"].iloc[0]
+            ax.add_patch(plt.Rectangle((j - 0.47, i - 0.45), 0.94, 0.9,
+                                       color=VERDICT_COLOR[v], alpha=0.85, lw=0))
+            ax.text(j, i, f"{s:.2f}", ha="center", va="center", fontsize=7, color="white"
+                    if v != "uncertain" else INK)
+    ax.set_xlim(-0.5, len(cols) - 0.5)
+    ax.set_ylim(len(claims) - 0.5, -0.5)
+    ax.set_yticks(range(len(claims)), claims, fontsize=7.5)
+    ax.set_xticks(range(len(cols)), [f"{DATASET_LABEL[ds]}\n{m}" for ds, m in cols],
+                  fontsize=7)
+    ax.xaxis.tick_top()
+    ax.axvline(2.5, color="white", lw=4)
+    ax.tick_params(length=0)
+    for s in ax.spines.values():
+        s.set_visible(False)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=VERDICT_COLOR[k], alpha=0.85)
+               for k in VERDICT_COLOR]
+    fig.legend(handles, ["holds (support >= 0.95)", "uncertain", "reversed (support <= 0.05)"],
+               loc="outside lower center", ncol=3, frameon=False)
+    fig.suptitle(f"Which transition-cost orderings are robust? Feature {FS_LABEL[fs]}. "
+                 "Number = share of 2,000 bootstrap resamples in which the claim holds",
+                 fontsize=8.5, x=0.01, ha="left")
+    path = path or C.FIGURES / f"fig10_robust_orderings_{fs}.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path
+
+
+def fig_cost_matrices_measures(mt, fs="A", path=None):
+    """Median directional cost per dataset (rows) and measure (columns), feature set A. Each
+    panel has its own scale (LR L1 in log2 units of the dataset; model-free = whole-profile L1),
+    so compare orderings, not values across panels."""
+    from .robust import MEASURE_ORDER
+
+    _style()
+    labels = [SUBTYPE_LABEL[s] for s in C.SUBTYPES]
+    dss = [ds for ds in ("tcga", "metabric") if ds in set(mt.dataset)]
+    fig, axes = plt.subplots(len(dss), 3, figsize=(11.5, 3.7 * len(dss)),
+                             constrained_layout=True, squeeze=False)
+    for r, ds in enumerate(dss):
+        for c, m in enumerate(MEASURE_ORDER):
+            ax = axes[r, c]
+            d = mt[(mt.dataset == ds) & (mt.feature_set == fs) & (mt.measure == m)]
+            M = np.full((4, 4), np.nan)
+            for _, x in d.iterrows():
+                M[C.SUBTYPES.index(x.source), C.SUBTYPES.index(x.target)] = x.median_cost
+            lo, hi = np.nanmin(M), np.nanmax(M)
+            ax.imshow(np.ma.masked_invalid(M), cmap=SEQ_BLUE, vmin=lo - 0.15 * (hi - lo),
+                      vmax=hi)
+            for i in range(4):
+                for j in range(4):
+                    if i == j:
+                        ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1, color="#f1f0ec"))
+                        continue
+                    dark = M[i, j] > lo + 0.6 * (hi - lo)
+                    ax.text(j, i, f"{M[i, j]:.0f}", ha="center", va="center", fontsize=7.5,
+                            color="white" if dark else INK)
+            ax.set_xticks(range(4), labels)
+            ax.set_yticks(range(4), labels)
+            ax.tick_params(length=0)
+            for s in ax.spines.values():
+                s.set_visible(False)
+            ax.set_title(f"{DATASET_LABEL[ds]} | {m}", loc="left", fontsize=8.5)
+            if r == len(dss) - 1:
+                ax.set_xlabel("Target subtype")
+            if c == 0:
+                ax.set_ylabel("Source subtype")
+    fig.supxlabel(f"Median cost per direction, feature {FS_LABEL[fs]}. Each panel has its own "
+                  "scale; compare orderings, not values across panels.", fontsize=7,
+                  color=INK_MUTED)
+    path = path or C.FIGURES / f"fig11_cost_matrices_by_measure_{fs}.png"
+    fig.savefig(path, dpi=DPI)
+    plt.close(fig)
+    return path

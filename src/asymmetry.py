@@ -112,7 +112,11 @@ def balanced_run(fs: str, rep_seed: int, fold: int, lc: pd.DataFrame, samples: p
 
 def fit_all_balanced(verbose: bool = True) -> None:
     """Balanced LR for sets A and B; stratified size control for set A."""
+    import os
+
     torch.use_deterministic_algorithms(True)
+    if os.environ.get("CST_THREADS"):
+        torch.set_num_threads(int(os.environ["CST_THREADS"]))
     counts, samples = load_dataset()
     lc = log_cpm(counts)
     folds = _folds(lc.index)
@@ -229,7 +233,7 @@ def main() -> None:
     counts, samples = load_dataset()
     lc = log_cpm(counts)
 
-    measures, boots, bal_info = [], [], []
+    measures, boots, bal_info, perq = [], [], [], []
     for fs in C.FEATURE_SETS:
         main_sm, _ = load_cf("sparse", "lr", fs, C.SEED, samples)
         bal = load_balanced(fs, samples)
@@ -259,8 +263,11 @@ def main() -> None:
             m = directional_costs(per_query(bal[bal.rep_seed == r]), "l1")
             measures.append(m.assign(feature_set=fs, measure=f"LR balanced, rep {r}"))
         for name, df in sources.items():
+            perq.append(df[["patient", "source", "target", "l1"]].assign(feature_set=fs,
+                                                                          measure=name))
             measures.append(directional_costs(df, "l1").assign(feature_set=fs, measure=name))
             boots.append(bootstrap_asymmetry(df, "l1").assign(feature_set=fs, measure=name))
+    pd.concat(perq, ignore_index=True).to_csv(T / "asymmetry_per_query.csv.gz", index=False)
     meas = pd.concat(measures, ignore_index=True)
     meas.to_csv(T / "asymmetry_cost_matrices.csv", index=False)
     boot = pd.concat(boots, ignore_index=True)

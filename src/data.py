@@ -167,7 +167,10 @@ def cpm(counts: pd.DataFrame) -> pd.DataFrame:
 
 
 def log_cpm(counts: pd.DataFrame) -> pd.DataFrame:
-    """log2(CPM + 1); per-sample, so no cross-sample leakage."""
+    """log2(CPM + 1); per-sample, so no cross-sample leakage. METABRIC (microarray) is stored
+    already on the log2 intensity scale and is returned unchanged."""
+    if C.DATASET == "metabric":
+        return counts.astype(float)
     return np.log2(cpm(counts) + 1.0)
 
 
@@ -184,6 +187,9 @@ class LowExpressionFilter:
         self.genes_: pd.Index | None = None
 
     def fit(self, logcpm: pd.DataFrame) -> "LowExpressionFilter":
+        if C.DATASET == "metabric":       # microarray: no count-based filter (variance only)
+            self.genes_ = logcpm.columns
+            return self
         thr = np.log2(self.min_cpm + 1.0)
         frac = (logcpm >= thr).mean(axis=0)
         self.genes_ = logcpm.columns[frac >= self.min_frac]

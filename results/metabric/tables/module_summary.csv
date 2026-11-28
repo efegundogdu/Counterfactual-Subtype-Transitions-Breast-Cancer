@@ -1,0 +1,3 @@
+feature_set,fold_best_cut_heights,cut_height,fold_best_silhouette_mean,n_genes,n_modules,n_singletons,n_modules_size_ge5,genes_in_modules_size_ge5,largest_module,fold_vs_consensus_ari_mean
+A,"0.55, 0.55, 0.55, 0.55, 0.55",0.55,0.0991781631986656,2109,1074,850,42,839,93,0.8517348307363797
+B,"0.55, 0.60, 0.60, 0.55, 0.60",0.6,0.100941358325319,2106,944,719,47,961,135,0.8213779930448378

@@ -805,6 +805,209 @@ unless stated:
 
 ![Asymmetry robustness](results/figures/fig9_asymmetry_robustness.png)
 
+## External replication in METABRIC (Stage 6)
+
+Code:
+
+* `src/metabric.py`: build, models, counterfactuals, analysis;
+* `src/robust.py`: which cost orderings are robust (both datasets);
+* `src/replication.py`: TCGA vs METABRIC side by side.
+
+All steps run with `CST_DATASET=metabric`, which redirects every input and output path
+(`data/processed_metabric/`, `results/metabric/`).
+
+### Data and design
+
+* **Source.** cBioPortal datahub `brca_metabric`: Illumina HT-12 v3 log2 intensities,
+  PAM50 calls in `CLAUDIN_SUBTYPE` (about 690 MB).
+* **Cohort.** 1,608 tumours with one of the four subtypes: LumA 700, LumB 475, HER2-E 224,
+  Basal 209.
+  * Normal-like and claudin-low tumours are left out, as in TCGA.
+  * 20,384 genes; all 50 PAM50 genes are present.
+  * Duplicate probes per symbol are averaged.
+  * Genes missing in more than 5 % of tumours are dropped; the 11 remaining missing values
+    are imputed with the gene median.
+* **The TCGA models are not transferred.** RNA-seq counts and microarray intensities have
+  different scales, so a TCGA model cannot be applied to METABRIC tumours. Instead the
+  whole pipeline is re-run inside METABRIC with the same design:
+  * 5-fold cross-fitting, per-fold top-2000 variance genes, sets A and B;
+  * elastic-net LR with a global C from pooled inner CV (C = 0.1 in A, 0.03 in B), and the
+    MLP and RF;
+  * sparse counterfactuals for LR and MLP, with MLP consensus over seeds 42/43/44;
+  * co-expression modules;
+  * balanced and size-matched stratified LR retraining, with 167 tumours per subtype (the
+    smallest training subtype) and 5 subsamples;
+  * model-free nearest-tumour distances.
+* **What is compared.** Costs are in log2-intensity units, not log2 CPM, so only orderings,
+  ratios and gene/module overlaps are compared with TCGA, never raw values.
+* **Runtime.** About 7 h on a laptop CPU, run as one sequential process (cached and
+  resumable). Parallel processes were about 6x slower per job on this machine.
+
+### Classification
+
+| Dataset | Set | LR macro-F1 | MLP macro-F1 | RF macro-F1 | LR F1 LumA / LumB / HER2-E / Basal |
+|---|---|---|---|---|---|
+| TCGA | A | 0.91 | 0.88 | 0.89 | see Stage 2 |
+| METABRIC | A | 0.85 | 0.83 | 0.85 | 0.90 / 0.83 / 0.76 / 0.90 |
+| METABRIC | B | 0.84 | 0.82 | 0.85 | 0.89 / 0.82 / 0.76 / 0.89 |
+
+METABRIC is harder to classify. The METABRIC PAM50 calls were made on the same
+microarray, but the LumB and HER2-E boundaries are less sharp.
+
+### Transition costs: balanced training is the main analysis
+
+* **Main analysis.** The Stage 5b checks showed that the LR cost asymmetry depends on the
+  subtype mix of the training data. From this stage on, transition-cost comparisons use the
+  LR retrained on **equal numbers per subtype** (median over 5 subsamples).
+* **Sensitivity analyses.**
+  * the LR trained on the natural mix ("original LR"; the Stage 4 numbers);
+  * the model-free distance to the nearest real tumour of the target subtype, with a
+    size-matched pool.
+
+![Cost matrices by measure](results/figures/fig11_cost_matrices_by_measure_A.png)
+
+Ratio of the median cost of the move out of Basal to that of the reverse move (95 %
+bootstrap CI), set A:
+
+| Measure | TCGA Basal->LumA / LumA->Basal | METABRIC | TCGA Basal->LumB / LumB->Basal | METABRIC |
+|---|---|---|---|---|
+| **Balanced LR (main)** | **0.73 (0.68-0.79)** | **1.36 (1.25-1.45)** | **1.05 (0.99-1.12)** | **1.22 (1.12-1.31)** |
+| Original LR (sensitivity) | 1.45 (1.35-1.57) | 2.35 (2.21-2.55) | 1.34 (1.23-1.42) | 1.85 (1.70-1.95) |
+| Stratified LR, balanced-run size | 1.32 (1.21-1.40) | 2.17 (2.07-2.27) | 1.18 (1.11-1.27) | 1.69 (1.58-1.84) |
+| Model-free, size-matched pool | 1.12 (1.10-1.15) | 1.21 (1.17-1.23) | 1.03 (1.00-1.05) | 1.08 (1.06-1.10) |
+
+* **Balancing shrinks the asymmetry in both datasets.** It goes from 1.45 to 0.73 in TCGA
+  and from 2.35 to 1.36 in METABRIC. The same-size stratified control keeps most of it, so
+  the change comes from the subtype mix, not from the smaller training set.
+* **The datasets disagree on the balanced direction.**
+  * In TCGA, balancing reverses the Basal -> LumA asymmetry.
+  * In METABRIC, balancing reduces it but keeps it (1.36).
+  * The model-free distance shows a small asymmetry in both (1.12 and 1.21), and METABRIC's
+    balanced value is close to it.
+* **Interpretation.** Leaving Basal for LumA is somewhat harder than the reverse in the data
+  geometry of both cohorts (model-free, ~1.1-1.2x). The size of the LR asymmetry is a
+  property of the training mix. Its direction under balanced training is not stable across
+  cohorts.
+
+### Robust findings: which cost orderings survive every measure in both datasets?
+
+Each ordinal claim was tested under the three measures in both datasets.
+
+* **Bootstrap.** Tumours were resampled within subtype, 2,000 times. Each resampled tumour
+  keeps all its target directions.
+* **Support.** The share of resamples in which the claim holds.
+* **Verdicts.** Holds: support >= 0.95. Reversed: support <= 0.05. Otherwise uncertain.
+* **Robust.** A claim is robust only if it holds in all 6 columns.
+
+Sources: `results/tables/robust_orderings.csv` (verdict and support per cell),
+`robust_orderings_long.csv`, `cost_matrices_by_measure.csv`.
+
+Set A (set B gives the same verdicts, with the exceptions below):
+
+| Claim | TCGA balanced (main) | TCGA original | TCGA model-free | METABRIC balanced (main) | METABRIC original | METABRIC model-free | Robust |
+|---|---|---|---|---|---|---|---|
+| LumA <-> LumB is the cheapest pair | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | **yes** |
+| Each luminal subtype's cheapest exit is the other luminal subtype | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | **yes** |
+| Basal is the most distant subtype (mean pair cost) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | **yes** |
+| Basal's cheapest exit is HER2-E | holds (0.99) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | **yes** |
+| HER2-E is closer to Basal than either luminal subtype is | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | **yes** |
+| From each luminal subtype, Basal costs more than HER2-E | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | uncertain (0.89) | holds (1.00) | A: no; **B: yes** |
+| Basal <-> LumA is the most expensive pair | reversed (0.00) | holds (1.00) | uncertain (0.25) | holds (1.00) | holds (1.00) | uncertain (0.77) | no |
+| LumB is closer to Basal than LumA is | reversed (0.00) | holds (1.00) | uncertain (0.25) | holds (1.00) | holds (1.00) | uncertain (0.77) | no |
+| HER2-E's cheapest exit is LumB | uncertain (0.40) | holds (1.00) | holds (1.00) | uncertain (0.26) | reversed (0.01) | reversed (0.00) | no |
+| Asymmetry: Basal -> LumA costs more than LumA -> Basal | reversed (0.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | holds (1.00) | no |
+| Asymmetry: Basal -> LumB costs more than LumB -> Basal | uncertain (0.93) | holds (1.00) | holds (0.99) | holds (1.00) | holds (1.00) | holds (1.00) | no |
+| Asymmetry: LumB -> LumA costs less than LumA -> LumB | holds (0.99) | holds (1.00) | reversed (0.00) | holds (0.99) | holds (1.00) | reversed (0.00) | no |
+
+Set B differences: "From each luminal subtype, Basal costs more than HER2-E" holds
+everywhere. Under TCGA balanced training, set B is uncertain for the Basal -> LumB asymmetry (support
+0.09) and for LumB -> LumA (0.85).
+
+![Robust orderings](results/figures/fig10_robust_orderings_A.png)
+
+* **Robust in both cohorts and under every measure.** These five claims are the basis of
+  the "robust findings":
+  1. LumA and LumB are each other's nearest subtype, and their pair is the cheapest.
+  2. Basal is the most distant subtype.
+  3. HER2-E sits between the luminal subtypes and Basal: Basal's cheapest exit is HER2-E,
+     and HER2-E is closer to Basal than either luminal subtype is.
+  4. From LumA or LumB, Basal costs more than HER2-E. This is robust in set B; in set A it
+     is uncertain only under METABRIC's original LR.
+* **Depend on the measure.**
+  * Whether Basal is furthest from LumA or from LumB.
+  * Whether HER2-E's nearest neighbour is LumB. It is in TCGA; in METABRIC it is LumA or
+    Basal.
+  * All three directional asymmetries:
+    * Basal -> LumA flips under TCGA balanced training.
+    * LumB -> LumA "cheaper than the reverse" holds in every classifier but is reversed in
+      the model-free distance of both cohorts. It is a classifier property, not a data
+      property.
+
+### Genes and modules across cohorts
+
+Sources: `results/tables/replication_*.csv`. Comparisons are restricted to genes in both
+cohorts' model gene spaces (1,098 shared genes in set A).
+
+* **Transition genes.**
+  * Per direction, the LR lists of the two cohorts share a Jaccard of 0.12 (set A median;
+    B 0.14).
+  * 30 % of TCGA's top-15 genes appear in METABRIC's list for the same direction.
+  * Every shared gene moves in the same direction (100 %).
+  * Recurrent genes: GRB7/ERBB2/PMAIP1/FGFR4 towards HER2-E; GPR160/PPP1R14C/RCOR2 towards
+    Basal; proliferation genes (CEP55, MELK, TPX2, ASPM, UBE2C); FOXC1 and KRT17 for
+    Basal -> LumB.
+* **DE vs counterfactuals.** The Stage 5 pattern replicates (medians over 12 directions,
+  set A):
+
+  | | TCGA | METABRIC |
+  |---|---|---|
+  | LR vs DE gene Jaccard | 0.08 | 0.05 |
+  | Share of LR genes that are DE | 0.88 | 0.90 |
+  | Direction concordance with DE | 0.97 | 0.91 |
+  | LR vs DE core-module Jaccard (random lists) | 0.23 (0.36) | 0.31 (0.43) |
+  | LR vs DE composition cosine (random) | 0.61 (0.75) | 0.56 (0.66) |
+
+* **Module usage replicates.** METABRIC modules (set A): 1,074 modules, 42 core; cut height
+  0.55; fold-to-consensus ARI 0.85. Share of list genes in each programme module, with
+  enrichment over the module's share of the universe in brackets:
+
+  | Programme (marker) | List | TCGA | METABRIC |
+  |---|---|---|---|
+  | Proliferation (MKI67 / TOP2A) | DE | 4 % (2.0x) | 9 % (3.3x) |
+  | | LR | **19 % (8.7x)** | **19 % (7.3x)** |
+  | | MLP consensus | 11 % (4.9x) | 12 % (4.7x) |
+  | Luminal (ESR1) | DE | **25 % (3.9x)** | **11 % (8.0x)** |
+  | | LR | 9 % (1.5x) | 4 % (2.9x) |
+  | Basal (KRT5) | DE | 18 % (3.2x) | 7 % (5.8x) |
+  | | LR | 9 % (1.6x) | 7 % (6.2x) |
+  | HER2 amplicon (ERBB2) | DE | 2 % (8.5x) | 2 % (7.0x) |
+  | | LR | 6 % (25x) | 2 % (5.7x) |
+
+  * MKI67 is not among METABRIC's top-variance probes, so TOP2A marks the proliferation
+    module there. TOP2A is in the same proliferation module as MKI67 in TCGA.
+  * In both cohorts the LR concentrates on proliferation and DE on the luminal/ER module.
+    The HER2-amplicon emphasis of the LR is weaker in METABRIC.
+* **Module structure is only partly shared.**
+  * The adjusted Rand index of the two cohorts' modules on shared genes is 0.39 (A) and
+    0.49 (B).
+  * Module Jaccard: HER2 amplicon 0.80, proliferation 0.66, basal 0.32, luminal 0.17.
+  * METABRIC splits the large TCGA luminal module (134 genes) into a smaller ESR1 core (30
+    genes: ESR1, FOXA1, GATA3, BCL2, CA12, CCDC170) and a PGR/IGF1R/MYB module.
+
+### Stage 6 summary
+
+* **Replicates in METABRIC:**
+  * the cost geometry: LumA <-> LumB nearest, Basal most distant, HER2-E between the
+    luminal subtypes and Basal;
+  * the DE-vs-counterfactual pattern: low gene overlap, but DE-significant genes moving in
+    the DE direction;
+  * the proliferation emphasis of the classifiers.
+* **Does not replicate, or depends on the measure:**
+  * the direction of the Basal <-> luminal asymmetry under balanced training;
+  * whether LumA or LumB is further from Basal;
+  * HER2-E's nearest subtype;
+  * the luminal asymmetry, which disappears in model-free distances.
+
 ## How to run
 
 ```bash
@@ -818,7 +1021,22 @@ uv pip install --python .venv -r requirements.txt
 .venv/Scripts/python -m src.modules         # Stage 5b, ~2.5 min
 .venv/Scripts/python -m src.asymmetry --fit # Stage 5b, ~1.7 h once (balanced/stratified LR + CFs)
 .venv/Scripts/python -m src.asymmetry       # Stage 5b summary, ~15 s
+.venv/Scripts/python -m src.robust          # Stage 6: robust orderings, TCGA + METABRIC (~1 min)
+.venv/Scripts/python -m src.replication     # Stage 6: TCGA vs METABRIC tables (~10 s)
 .venv/Scripts/python -m pytest -q
+```
+
+METABRIC (Stage 6): download `data_mrna_illumina_microarray.txt`, `data_clinical_patient.txt`
+and `data_clinical_sample.txt` from the cBioPortal datahub (`brca_metabric`) into
+`data/raw/metabric/`, then run with `CST_DATASET=metabric` (bash syntax shown):
+
+```bash
+export CST_DATASET=metabric
+.venv/Scripts/python -m src.metabric build     # ~2 min
+.venv/Scripts/python -m src.metabric models    # classifiers + seeds 43/44
+.venv/Scripts/python -m src.metabric cf        # sparse CFs, LR + MLP x 3 seeds (~3.5 h)
+.venv/Scripts/python -m src.asymmetry --fit    # balanced/stratified LR (~3 h)
+.venv/Scripts/python -m src.metabric analyze   # transition genes, DE, modules, asymmetry (~10 min)
 ```
 
 ## References
@@ -832,3 +1050,7 @@ uv pip install --python .venv -r requirements.txt
   retrospective analysis. *Lancet Oncol* 2010;11:339-349.
 * Prat A, Perou CM. Deconstructing the molecular portraits of breast cancer. *Mol Oncol*
   2011;5:5-23.
+* Curtis C et al. The genomic and transcriptomic architecture of 2,000 breast tumours
+  reveals novel subgroups. *Nature* 2012;486:346-352.
+* Pereira B et al. The somatic mutation profiles of 2,433 breast cancers refine their genomic
+  and transcriptomic landscapes. *Nat Commun* 2016;7:11479.

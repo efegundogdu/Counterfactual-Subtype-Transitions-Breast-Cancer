@@ -1,0 +1,15 @@
+group,gene,module,module_size,module_hub,n_directions_de,A_lr_directions_gene_selected,A_lr_directions_module_used,A_lr_top_representatives,A_lr_rep_direction_consistent,B_lr_directions_gene_selected,B_lr_directions_module_used,B_lr_top_representatives,B_lr_rep_direction_consistent,A_mlp_consensus_directions_gene_selected,A_mlp_consensus_directions_module_used,A_mlp_consensus_top_representatives,A_mlp_consensus_rep_direction_consistent
+luminal,ESR1,M10,30.0,ESR1,12,4,12,"ELP2 (6), SLC39A6 (4), RABEP1 (1)",0.6666666666666666,0,12,"ELP2 (9), RABEP1 (2), IL6ST (1)",0.75,0,5,"ELP2 (2), TMC4 (2), NR2E3 (1)",0.8
+luminal,PGR,M15,13.0,MAPT,12,0,6,FLNB (6),1.0,0,11,"CELSR2 (6), FLNB (5)",0.8181818181818182,0,0,,
+luminal,FOXA1,M10,30.0,ESR1,10,0,10,"ELP2 (5), SLC39A6 (3), RABEP1 (1)",0.7,0,10,"ELP2 (7), RABEP1 (2), IL6ST (1)",0.8,0,4,"ELP2 (2), TMC4 (1), NR2E3 (1)",1.0
+luminal,GATA3,M10,30.0,ESR1,12,0,12,"ELP2 (6), SLC39A6 (4), RABEP1 (1)",0.6666666666666666,0,12,"ELP2 (9), RABEP1 (2), IL6ST (1)",0.75,0,5,"ELP2 (2), TMC4 (2), NR2E3 (1)",1.0
+luminal,XBP1,M213,2.0,SH3BGRL,10,0,0,,,0,0,,,0,0,,
+HER2 amplicon,ERBB2,M30,6.0,ERBB2,12,4,6,GRB7 (6),1.0,0,9,"MIEN1 (8), STARD3 (1)",0.8888888888888888,0,4,"STARD3 (3), MIEN1 (1)",1.0
+HER2 amplicon,GRB7,M30,6.0,ERBB2,10,6,6,"PGAP3 (3), ERBB2 (2)",1.0,0,8,"MIEN1 (7), STARD3 (1)",0.75,0,4,"STARD3 (3), MIEN1 (1)",1.0
+HER2 amplicon,STARD3,M30,6.0,ERBB2,8,0,6,GRB7 (6),1.0,6,7,MIEN1 (7),0.8571428571428571,4,4,MIEN1 (4),1.0
+basal,FOXC1,M21,10.0,FAM171A1,12,2,12,"EGFR (7), MALL (5)",0.8333333333333334,0,11,"RGMA (7), CX3CL1 (4)",0.8181818181818182,0,4,"RGMA (2), LOXL4 (1), MALL (1)",1.0
+basal,KRT5,M11,25.0,KRT5,12,9,12,"COL17A1 (9), ANXA8 (1), KRT14 (1)",0.9166666666666666,0,12,"COL17A1 (8), ANXA8 (3), KLK7 (1)",0.9166666666666666,1,8,CALML3 (8),1.0
+basal,KRT14,M11,25.0,KRT5,12,8,12,"COL17A1 (8), KRT5 (4)",0.9166666666666666,0,12,"COL17A1 (8), ANXA8 (3), KLK7 (1)",0.9166666666666666,0,8,CALML3 (8),1.0
+basal,KRT17,M11,25.0,KRT5,12,7,12,"COL17A1 (7), KRT5 (4), KRT14 (1)",0.9166666666666666,0,12,"COL17A1 (8), ANXA8 (3), KLK7 (1)",0.9166666666666666,0,8,CALML3 (8),1.0
+basal,SOX10,M11,25.0,KRT5,10,0,10,"COL17A1 (5), KRT5 (4), KRT14 (1)",0.9,0,10,"COL17A1 (6), ANXA8 (3), KLK7 (1)",0.9,0,8,CALML3 (8),1.0
+basal,EN1,not a feature in any fold,,,10,0,0,,,0,0,,,0,0,,

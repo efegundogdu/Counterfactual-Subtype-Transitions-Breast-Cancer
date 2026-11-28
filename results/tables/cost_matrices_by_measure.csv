@@ -1,0 +1,145 @@
+dataset,feature_set,measure,source,target,median_cost
+tcga,A,original LR (sensitivity),LumA,LumB,21.38881015777588
+tcga,A,original LR (sensitivity),LumA,Her2,41.05314826965332
+tcga,A,original LR (sensitivity),LumA,Basal,52.842437744140625
+tcga,A,original LR (sensitivity),LumB,LumA,12.33792781829834
+tcga,A,original LR (sensitivity),LumB,Her2,28.807056427001953
+tcga,A,original LR (sensitivity),LumB,Basal,49.5040168762207
+tcga,A,original LR (sensitivity),Her2,LumA,39.048484802246094
+tcga,A,original LR (sensitivity),Her2,LumB,27.628286361694336
+tcga,A,original LR (sensitivity),Her2,Basal,36.74948501586914
+tcga,A,original LR (sensitivity),Basal,LumA,76.81172180175781
+tcga,A,original LR (sensitivity),Basal,LumB,66.3870620727539
+tcga,A,original LR (sensitivity),Basal,Her2,37.61977195739746
+tcga,A,balanced LR (main),LumA,LumB,14.332447052001953
+tcga,A,balanced LR (main),LumA,Her2,37.48782730102539
+tcga,A,balanced LR (main),LumA,Basal,58.11642837524414
+tcga,A,balanced LR (main),LumB,LumA,11.741755485534668
+tcga,A,balanced LR (main),LumB,Her2,29.627814292907715
+tcga,A,balanced LR (main),LumB,Basal,57.94802474975586
+tcga,A,balanced LR (main),Her2,LumA,29.121296882629395
+tcga,A,balanced LR (main),Her2,LumB,30.106239318847656
+tcga,A,balanced LR (main),Her2,Basal,47.68291091918945
+tcga,A,balanced LR (main),Basal,LumA,42.34360885620117
+tcga,A,balanced LR (main),Basal,LumB,61.06654739379883
+tcga,A,balanced LR (main),Basal,Her2,38.844139099121094
+tcga,A,model-free distance,LumA,LumB,2418.30810546875
+tcga,A,model-free distance,LumA,Her2,2636.23828125
+tcga,A,model-free distance,LumA,Basal,3044.5005859375
+tcga,A,model-free distance,LumB,LumA,2519.825927734375
+tcga,A,model-free distance,LumB,Her2,2631.280517578125
+tcga,A,model-free distance,LumB,Basal,3179.885009765625
+tcga,A,model-free distance,Her2,LumA,2748.1218017578126
+tcga,A,model-free distance,Her2,LumB,2562.80595703125
+tcga,A,model-free distance,Her2,Basal,2803.265576171875
+tcga,A,model-free distance,Basal,LumA,3404.68203125
+tcga,A,model-free distance,Basal,LumB,3284.57783203125
+tcga,A,model-free distance,Basal,Her2,2959.993896484375
+tcga,B,original LR (sensitivity),LumA,LumB,18.112056732177734
+tcga,B,original LR (sensitivity),LumA,Her2,34.89529037475586
+tcga,B,original LR (sensitivity),LumA,Basal,60.05767250061035
+tcga,B,original LR (sensitivity),LumB,LumA,11.400935649871826
+tcga,B,original LR (sensitivity),LumB,Her2,25.439279556274414
+tcga,B,original LR (sensitivity),LumB,Basal,55.637210845947266
+tcga,B,original LR (sensitivity),Her2,LumA,35.13555908203125
+tcga,B,original LR (sensitivity),Her2,LumB,23.75255584716797
+tcga,B,original LR (sensitivity),Her2,Basal,40.1439094543457
+tcga,B,original LR (sensitivity),Basal,LumA,86.78787231445312
+tcga,B,original LR (sensitivity),Basal,LumB,73.53623962402344
+tcga,B,original LR (sensitivity),Basal,Her2,39.53703689575195
+tcga,B,balanced LR (main),LumA,LumB,12.241366386413574
+tcga,B,balanced LR (main),LumA,Her2,32.96339225769043
+tcga,B,balanced LR (main),LumA,Basal,59.12494659423828
+tcga,B,balanced LR (main),LumB,LumA,11.398775100708008
+tcga,B,balanced LR (main),LumB,Her2,25.7049503326416
+tcga,B,balanced LR (main),LumB,Basal,60.39817428588867
+tcga,B,balanced LR (main),Her2,LumA,28.051815032958984
+tcga,B,balanced LR (main),Her2,LumB,27.4412841796875
+tcga,B,balanced LR (main),Her2,Basal,49.04790115356445
+tcga,B,balanced LR (main),Basal,LumA,45.716312408447266
+tcga,B,balanced LR (main),Basal,LumB,57.98563003540039
+tcga,B,balanced LR (main),Basal,Her2,37.165611267089844
+tcga,B,model-free distance,LumA,LumB,2400.803515625
+tcga,B,model-free distance,LumA,Her2,2607.08984375
+tcga,B,model-free distance,LumA,Basal,3011.19921875
+tcga,B,model-free distance,LumB,LumA,2507.754541015625
+tcga,B,model-free distance,LumB,Her2,2605.558349609375
+tcga,B,model-free distance,LumB,Basal,3159.15673828125
+tcga,B,model-free distance,Her2,LumA,2722.8557373046874
+tcga,B,model-free distance,Her2,LumB,2542.0197509765626
+tcga,B,model-free distance,Her2,Basal,2787.34296875
+tcga,B,model-free distance,Basal,LumA,3362.58857421875
+tcga,B,model-free distance,Basal,LumB,3244.76337890625
+tcga,B,model-free distance,Basal,Her2,2941.572265625
+metabric,A,original LR (sensitivity),LumA,LumB,14.510538101196289
+metabric,A,original LR (sensitivity),LumA,Her2,24.619609832763672
+metabric,A,original LR (sensitivity),LumA,Basal,25.532989501953125
+metabric,A,original LR (sensitivity),LumB,LumA,11.29216480255127
+metabric,A,original LR (sensitivity),LumB,Her2,15.774513244628906
+metabric,A,original LR (sensitivity),LumB,Basal,24.924327850341797
+metabric,A,original LR (sensitivity),Her2,LumA,25.205574989318848
+metabric,A,original LR (sensitivity),Her2,LumB,20.428146362304688
+metabric,A,original LR (sensitivity),Her2,Basal,16.06660270690918
+metabric,A,original LR (sensitivity),Basal,LumA,59.8941764831543
+metabric,A,original LR (sensitivity),Basal,LumB,46.05989456176758
+metabric,A,original LR (sensitivity),Basal,Her2,28.776451110839844
+metabric,A,balanced LR (main),LumA,LumB,12.148530960083008
+metabric,A,balanced LR (main),LumA,Her2,23.447011947631836
+metabric,A,balanced LR (main),LumA,Basal,32.55805969238281
+metabric,A,balanced LR (main),LumB,LumA,10.474071502685547
+metabric,A,balanced LR (main),LumB,Her2,14.409310340881348
+metabric,A,balanced LR (main),LumB,Basal,30.67928123474121
+metabric,A,balanced LR (main),Her2,LumA,23.511756896972656
+metabric,A,balanced LR (main),Her2,LumB,19.059141159057617
+metabric,A,balanced LR (main),Her2,Basal,18.46324348449707
+metabric,A,balanced LR (main),Basal,LumA,44.390939712524414
+metabric,A,balanced LR (main),Basal,LumB,37.573665618896484
+metabric,A,balanced LR (main),Basal,Her2,29.949913024902344
+metabric,A,model-free distance,LumA,LumB,1496.0471313476564
+metabric,A,model-free distance,LumA,Her2,1572.1575317382812
+metabric,A,model-free distance,LumA,Basal,1692.6597900390625
+metabric,A,model-free distance,LumB,LumA,1582.633154296875
+metabric,A,model-free distance,LumB,Her2,1644.503173828125
+metabric,A,model-free distance,LumB,Basal,1786.888916015625
+metabric,A,model-free distance,Her2,LumA,1674.0172607421873
+metabric,A,model-free distance,Her2,LumB,1648.4770141601562
+metabric,A,model-free distance,Her2,Basal,1587.030029296875
+metabric,A,model-free distance,Basal,LumA,2045.070556640625
+metabric,A,model-free distance,Basal,LumB,1931.264013671875
+metabric,A,model-free distance,Basal,Her2,1781.20078125
+metabric,B,original LR (sensitivity),LumA,LumB,12.086828231811523
+metabric,B,original LR (sensitivity),LumA,Her2,19.90297031402588
+metabric,B,original LR (sensitivity),LumA,Basal,24.103965759277344
+metabric,B,original LR (sensitivity),LumB,LumA,7.8015663623809814
+metabric,B,original LR (sensitivity),LumB,Her2,13.361888408660889
+metabric,B,original LR (sensitivity),LumB,Basal,22.81817626953125
+metabric,B,original LR (sensitivity),Her2,LumA,18.477603912353516
+metabric,B,original LR (sensitivity),Her2,LumB,18.031039237976074
+metabric,B,original LR (sensitivity),Her2,Basal,14.15682601928711
+metabric,B,original LR (sensitivity),Basal,LumA,42.94240951538086
+metabric,B,original LR (sensitivity),Basal,LumB,37.61628341674805
+metabric,B,original LR (sensitivity),Basal,Her2,26.046743392944336
+metabric,B,balanced LR (main),LumA,LumB,9.919665336608887
+metabric,B,balanced LR (main),LumA,Her2,18.31099510192871
+metabric,B,balanced LR (main),LumA,Basal,28.831932067871094
+metabric,B,balanced LR (main),LumB,LumA,7.740415573120117
+metabric,B,balanced LR (main),LumB,Her2,12.731948852539062
+metabric,B,balanced LR (main),LumB,Basal,28.64347743988037
+metabric,B,balanced LR (main),Her2,LumA,17.815702438354492
+metabric,B,balanced LR (main),Her2,LumB,16.124515533447266
+metabric,B,balanced LR (main),Her2,Basal,17.443281173706055
+metabric,B,balanced LR (main),Basal,LumA,38.41304016113281
+metabric,B,balanced LR (main),Basal,LumB,34.84612274169922
+metabric,B,balanced LR (main),Basal,Her2,25.523282051086426
+metabric,B,model-free distance,LumA,LumB,1486.9054809570312
+metabric,B,model-free distance,LumA,Her2,1560.4505615234375
+metabric,B,model-free distance,LumA,Basal,1674.5486450195312
+metabric,B,model-free distance,LumB,LumA,1572.0106201171875
+metabric,B,model-free distance,LumB,Her2,1638.023193359375
+metabric,B,model-free distance,LumB,Basal,1771.65673828125
+metabric,B,model-free distance,Her2,LumA,1661.6857421875002
+metabric,B,model-free distance,Her2,LumB,1635.7055297851562
+metabric,B,model-free distance,Her2,Basal,1574.0305786132812
+metabric,B,model-free distance,Basal,LumA,2007.2264404296875
+metabric,B,model-free distance,Basal,LumB,1896.7769775390625
+metabric,B,model-free distance,Basal,Her2,1756.64755859375

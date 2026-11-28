@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 SEED = 42
 
+# Dataset switch: "tcga" (default, RNA-seq counts) or "metabric" (Illumina HT-12 log2
+# intensities; Stage 6). Set CST_DATASET=metabric before importing src.* to point every path
+# (processed data, models, counterfactual cache, result tables and figures) at METABRIC.
+DATASET = os.environ.get("CST_DATASET", "tcga").lower()
+if DATASET not in ("tcga", "metabric"):
+    raise ValueError(f"CST_DATASET must be tcga or metabric, got {DATASET!r}")
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-PROCESSED = DATA / "processed"
-RESULTS = ROOT / "results"
+PROCESSED = DATA / ("processed" if DATASET == "tcga" else "processed_metabric")
+RESULTS = ROOT / "results" / ("" if DATASET == "tcga" else "metabric")
 FIGURES = RESULTS / "figures"
 TABLES = RESULTS / "tables"
+TCGA_TABLES = ROOT / "results" / "tables"         # for cross-dataset comparisons
+TCGA_PROCESSED = DATA / "processed"
 
 # Previous project (tumor vs normal DE on TCGA-BRCA). We only COPY from here,
 # never modify. counts.parquet / genes.parquet / samples.csv were built by its
@@ -47,7 +57,8 @@ GENE_TYPE = "protein_coding"
 LOWEXPR_MIN_CPM = 1.0       # a gene is "expressed" in a sample if CPM >= this
 LOWEXPR_MIN_FRAC = 0.10     # ...and must be expressed in >= this fraction of TRAINING samples
 
-DATASET_COUNTS = PROCESSED / "tumor_counts_pc.parquet"   # samples x protein-coding genes (raw counts)
+DATASET_COUNTS = PROCESSED / ("tumor_counts_pc.parquet" if DATASET == "tcga"  # raw counts
+                              else "expression_log2.parquet")    # METABRIC: log2 intensity
 DATASET_SAMPLES = PROCESSED / "tumor_samples.csv"        # one row per labelled tumor
 UNLABELLED_COUNTS = PROCESSED / "unlabelled_counts_pc.parquet"  # primary tumors w/o subtype
 UNLABELLED_SAMPLES = PROCESSED / "unlabelled_samples.csv"       # (optional application set)
@@ -125,3 +136,10 @@ ASYM_N_BOOT = 2000                           # bootstrap resamples for direction
 MODULE_CUT_GRID = tuple(round(0.30 + 0.05 * i, 2) for i in range(11))   # 1-|rho| cut heights 0.30..0.80
 MODULE_NULL_REPS = 200                       # random gene lists for the module-Jaccard baseline
 MODULE_MIN_SIZE = 5                          # "core" modules for the module-level comparison
+
+# ---------------------------------------------------------------- Stage 6 (METABRIC)
+METABRIC_RAW = DATA / "raw" / "metabric"
+METABRIC_URL = ("https://media.githubusercontent.com/media/cBioPortal/datahub/master/public/"
+                "brca_metabric/")
+METABRIC_FILES = ("data_mrna_illumina_microarray.txt", "data_clinical_patient.txt",
+                  "data_clinical_sample.txt")

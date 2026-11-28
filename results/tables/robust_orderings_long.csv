@@ -1,0 +1,145 @@
+claim,holds_point_estimate,bootstrap_support,verdict,dataset,feature_set,measure
+LumA <-> LumB is the cheapest pair,True,1.0,holds,tcga,A,original LR (sensitivity)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,tcga,A,original LR (sensitivity)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,tcga,A,original LR (sensitivity)
+Basal <-> LumA is the most expensive pair,True,1.0,holds,tcga,A,original LR (sensitivity)
+Basal's cheapest exit is HER2-E,True,1.0,holds,tcga,A,original LR (sensitivity)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,tcga,A,original LR (sensitivity)
+LumB is closer to Basal than LumA is,True,1.0,holds,tcga,A,original LR (sensitivity)
+HER2-E's cheapest exit is LumB,True,0.9975,holds,tcga,A,original LR (sensitivity)
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,tcga,A,original LR (sensitivity)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,tcga,A,original LR (sensitivity)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,tcga,A,original LR (sensitivity)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,1.0,holds,tcga,A,original LR (sensitivity)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,tcga,A,balanced LR (main)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,tcga,A,balanced LR (main)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,tcga,A,balanced LR (main)
+Basal <-> LumA is the most expensive pair,False,0.0,reversed,tcga,A,balanced LR (main)
+Basal's cheapest exit is HER2-E,True,0.9865,holds,tcga,A,balanced LR (main)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,tcga,A,balanced LR (main)
+LumB is closer to Basal than LumA is,False,0.0,reversed,tcga,A,balanced LR (main)
+HER2-E's cheapest exit is LumB,False,0.403,uncertain,tcga,A,balanced LR (main)
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,tcga,A,balanced LR (main)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,False,0.0,reversed,tcga,A,balanced LR (main)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,0.933,uncertain,tcga,A,balanced LR (main)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,0.994,holds,tcga,A,balanced LR (main)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,tcga,A,model-free distance
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,tcga,A,model-free distance
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,tcga,A,model-free distance
+Basal <-> LumA is the most expensive pair,False,0.2475,uncertain,tcga,A,model-free distance
+Basal's cheapest exit is HER2-E,True,1.0,holds,tcga,A,model-free distance
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,tcga,A,model-free distance
+LumB is closer to Basal than LumA is,False,0.2475,uncertain,tcga,A,model-free distance
+HER2-E's cheapest exit is LumB,True,1.0,holds,tcga,A,model-free distance
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,tcga,A,model-free distance
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,tcga,A,model-free distance
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,0.995,holds,tcga,A,model-free distance
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,False,0.0,reversed,tcga,A,model-free distance
+LumA <-> LumB is the cheapest pair,True,1.0,holds,tcga,B,original LR (sensitivity)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,tcga,B,original LR (sensitivity)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,tcga,B,original LR (sensitivity)
+Basal <-> LumA is the most expensive pair,True,1.0,holds,tcga,B,original LR (sensitivity)
+Basal's cheapest exit is HER2-E,True,1.0,holds,tcga,B,original LR (sensitivity)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,tcga,B,original LR (sensitivity)
+LumB is closer to Basal than LumA is,True,1.0,holds,tcga,B,original LR (sensitivity)
+HER2-E's cheapest exit is LumB,True,0.999,holds,tcga,B,original LR (sensitivity)
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,tcga,B,original LR (sensitivity)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,tcga,B,original LR (sensitivity)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,tcga,B,original LR (sensitivity)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,1.0,holds,tcga,B,original LR (sensitivity)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,tcga,B,balanced LR (main)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,tcga,B,balanced LR (main)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,tcga,B,balanced LR (main)
+Basal <-> LumA is the most expensive pair,False,0.0,reversed,tcga,B,balanced LR (main)
+Basal's cheapest exit is HER2-E,True,1.0,holds,tcga,B,balanced LR (main)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,tcga,B,balanced LR (main)
+LumB is closer to Basal than LumA is,False,0.0,reversed,tcga,B,balanced LR (main)
+HER2-E's cheapest exit is LumB,True,0.5795,uncertain,tcga,B,balanced LR (main)
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,tcga,B,balanced LR (main)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,False,0.0,reversed,tcga,B,balanced LR (main)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,False,0.094,uncertain,tcga,B,balanced LR (main)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,0.853,uncertain,tcga,B,balanced LR (main)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,tcga,B,model-free distance
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,tcga,B,model-free distance
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,tcga,B,model-free distance
+Basal <-> LumA is the most expensive pair,False,0.1695,uncertain,tcga,B,model-free distance
+Basal's cheapest exit is HER2-E,True,1.0,holds,tcga,B,model-free distance
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,tcga,B,model-free distance
+LumB is closer to Basal than LumA is,False,0.1695,uncertain,tcga,B,model-free distance
+HER2-E's cheapest exit is LumB,True,1.0,holds,tcga,B,model-free distance
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,tcga,B,model-free distance
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,tcga,B,model-free distance
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,0.989,holds,tcga,B,model-free distance
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,False,0.0,reversed,tcga,B,model-free distance
+LumA <-> LumB is the cheapest pair,True,1.0,holds,metabric,A,original LR (sensitivity)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,metabric,A,original LR (sensitivity)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,metabric,A,original LR (sensitivity)
+Basal <-> LumA is the most expensive pair,True,1.0,holds,metabric,A,original LR (sensitivity)
+Basal's cheapest exit is HER2-E,True,1.0,holds,metabric,A,original LR (sensitivity)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,metabric,A,original LR (sensitivity)
+LumB is closer to Basal than LumA is,True,1.0,holds,metabric,A,original LR (sensitivity)
+HER2-E's cheapest exit is LumB,False,0.006,reversed,metabric,A,original LR (sensitivity)
+"From each luminal subtype, Basal costs more than HER2-E",True,0.885,uncertain,metabric,A,original LR (sensitivity)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,metabric,A,original LR (sensitivity)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,metabric,A,original LR (sensitivity)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,1.0,holds,metabric,A,original LR (sensitivity)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,metabric,A,balanced LR (main)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,metabric,A,balanced LR (main)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,metabric,A,balanced LR (main)
+Basal <-> LumA is the most expensive pair,True,1.0,holds,metabric,A,balanced LR (main)
+Basal's cheapest exit is HER2-E,True,1.0,holds,metabric,A,balanced LR (main)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,metabric,A,balanced LR (main)
+LumB is closer to Basal than LumA is,True,1.0,holds,metabric,A,balanced LR (main)
+HER2-E's cheapest exit is LumB,False,0.2615,uncertain,metabric,A,balanced LR (main)
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,metabric,A,balanced LR (main)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,metabric,A,balanced LR (main)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,metabric,A,balanced LR (main)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,0.991,holds,metabric,A,balanced LR (main)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,metabric,A,model-free distance
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,metabric,A,model-free distance
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,metabric,A,model-free distance
+Basal <-> LumA is the most expensive pair,True,0.7655,uncertain,metabric,A,model-free distance
+Basal's cheapest exit is HER2-E,True,1.0,holds,metabric,A,model-free distance
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,metabric,A,model-free distance
+LumB is closer to Basal than LumA is,True,0.7655,uncertain,metabric,A,model-free distance
+HER2-E's cheapest exit is LumB,False,0.001,reversed,metabric,A,model-free distance
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,metabric,A,model-free distance
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,metabric,A,model-free distance
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,metabric,A,model-free distance
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,False,0.0,reversed,metabric,A,model-free distance
+LumA <-> LumB is the cheapest pair,True,1.0,holds,metabric,B,original LR (sensitivity)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,metabric,B,original LR (sensitivity)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,metabric,B,original LR (sensitivity)
+Basal <-> LumA is the most expensive pair,True,1.0,holds,metabric,B,original LR (sensitivity)
+Basal's cheapest exit is HER2-E,True,1.0,holds,metabric,B,original LR (sensitivity)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,metabric,B,original LR (sensitivity)
+LumB is closer to Basal than LumA is,True,1.0,holds,metabric,B,original LR (sensitivity)
+HER2-E's cheapest exit is LumB,False,0.0025,reversed,metabric,B,original LR (sensitivity)
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,metabric,B,original LR (sensitivity)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,metabric,B,original LR (sensitivity)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,metabric,B,original LR (sensitivity)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,1.0,holds,metabric,B,original LR (sensitivity)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,metabric,B,balanced LR (main)
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,metabric,B,balanced LR (main)
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,metabric,B,balanced LR (main)
+Basal <-> LumA is the most expensive pair,True,0.9895,holds,metabric,B,balanced LR (main)
+Basal's cheapest exit is HER2-E,True,1.0,holds,metabric,B,balanced LR (main)
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,metabric,B,balanced LR (main)
+LumB is closer to Basal than LumA is,True,0.9895,holds,metabric,B,balanced LR (main)
+HER2-E's cheapest exit is LumB,True,0.771,uncertain,metabric,B,balanced LR (main)
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,metabric,B,balanced LR (main)
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,metabric,B,balanced LR (main)
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,metabric,B,balanced LR (main)
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,True,1.0,holds,metabric,B,balanced LR (main)
+LumA <-> LumB is the cheapest pair,True,1.0,holds,metabric,B,model-free distance
+Each luminal subtype's cheapest exit is the other luminal subtype,True,1.0,holds,metabric,B,model-free distance
+Basal is the most distant subtype (mean pair cost),True,1.0,holds,metabric,B,model-free distance
+Basal <-> LumA is the most expensive pair,True,0.7035,uncertain,metabric,B,model-free distance
+Basal's cheapest exit is HER2-E,True,1.0,holds,metabric,B,model-free distance
+HER2-E is closer to Basal than either luminal subtype is,True,1.0,holds,metabric,B,model-free distance
+LumB is closer to Basal than LumA is,True,0.7035,uncertain,metabric,B,model-free distance
+HER2-E's cheapest exit is LumB,False,0.001,reversed,metabric,B,model-free distance
+"From each luminal subtype, Basal costs more than HER2-E",True,1.0,holds,metabric,B,model-free distance
+Asymmetry: Basal -> LumA costs more than LumA -> Basal,True,1.0,holds,metabric,B,model-free distance
+Asymmetry: Basal -> LumB costs more than LumB -> Basal,True,1.0,holds,metabric,B,model-free distance
+Asymmetry: LumB -> LumA costs less than LumA -> LumB,False,0.0,reversed,metabric,B,model-free distance
